@@ -29,6 +29,12 @@ Eso crea `build/topos_core.zip` y `build/topos_semana1.zip`. Después se copian 
 
 Todo usa el namespace `topos`. El core nunca llama directo a una semana: usa los tags `#topos:segundo` y `#topos:diagnostico`, así que desactivar una semana no rompe nada.
 
+## Datapacks del servidor (traducidos al español, 26.3)
+
+La carpeta `servidor/` tiene los 16 packs que se suben al servidor junto con los de TOPOS: Terralith, Dungeons and Taverns (más DnT Ancient City Overhaul), Incendium, Nullscape, Geophilic, Towers and Towns, End City Better End, dynamiclights y TaTes Inventory Enhancements, además de los packs propios Carreras, MasMobs, Cacería, LunaDeSangre, ExtrasServer y TOPOLANDIA Comandos en Español. Todos están portados a 26.3 (formato 121).
+
+Los packs de terceros tienen sus propias licencias: si el repositorio es público, revisa que permitan redistribuirlos.
+
 ## 1. Instalar en un mundo de prueba
 
 1. Crea un mundo de un jugador en 26.3, en creativo y con trucos activados.
