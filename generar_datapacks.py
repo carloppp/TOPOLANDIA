@@ -15,7 +15,7 @@ import sys
 import zipfile
 
 FORMATO = 121
-VERSION = "0.8.1"
+VERSION = "0.8.2"
 
 PACKS = {}
 
@@ -691,9 +691,10 @@ _SEMANA = _pg(("Semana 1\\n\\n", "dark_red", True),
               "Vie · Luna de Sangre\\nSáb · Preparación\\nDom · Las Minas")
 LIBROS = {
     0: ("Antes de empezar", [_pg(("Diario\\n\\n", "dark_red", True), "La campaña empieza el\\nlunes 14 de diciembre.\\n\\nVuelve ese día.")]),
-    1: ("Día 1 · Llegada", [_pg(("Día 1 · Llegada\\n\\n", "dark_red", True),
-                               "• Elige cama en las carpas.\\n• Lo común va al Almacén.\\n• Explora y junta recursos.\\n\\n",
-                               ("Mañana: llega el Calderero.", "dark_gray"))]),
+    1: ("Día 1 · Llegada", [_pg(("¡Bienvenidos a Topolandia!\\n\\n", "dark_red", True),
+                               "Pásenla bien y les deseo lo mejor en esta aventura.\\n\\n",
+                               ("— El Cartógrafo\\n\\n", "dark_gray"),
+                               ("Mañana: llega el Calderero.", "dark_aqua", True))]),
     2: ("Día 2 · Mineros Perdidos", [_pg(("Día 2 · Mineros\\n\\n", "dark_red", True),
                                         "• Bajo tierra hay Mineros Perdidos (casco de cobre).\\n• Sueltan ",
                                         ("Engranajes", "gold"), ".\\n\\n", ("Calderero:\\n", "dark_aqua", True),
@@ -720,8 +721,17 @@ LIBROS = {
     8: ("Acto I completado", [_pg(("¡Lo lograron!\\n\\n", "dark_red", True),
                                  "El Fragmento de Piedra es nuestro.\\n\\n", ("Próximo: el Templo Ahogado.", "dark_gray"))]),
 }
+LORE = {
+    2: "Ayer bajé a revisar los túneles viejos. Escuché picos donde no había nadie. Los mineros que se perdieron hace años siguen allá abajo... y siguen trabajando.",
+    3: "El Calderero dice que el cobre de estas minas guarda la fuerza de las tormentas. Con los Núcleos puede forjar algo más fuerte que la netherita.",
+    4: "Antes de la Grieta, otros exploradores levantaron fortalezas y templos en el valle. Lo que dejaron en sus cofres puede salvarnos.",
+    5: "Los viejos del valle cuentan que cuando la Grieta despierta, la luna se tiñe de rojo. Esta noche lo vamos a comprobar.",
+    6: "Encontré la entrada a las Minas Olvidadas. El ascensor está roto y la puerta, sellada con tres placas. Mañana bajamos.",
+    7: "En el fondo de las minas, el Capataz Hueco guarda el primer fragmento de la Llave de Topos. Que nadie baje solo.",
+}
 for _k, (_tit, _pags) in LIBROS.items():
-    _todas = _pags + ([_SEMANA] if 1 <= _k <= 7 else [])
+    _lore = [_pg((LORE[_k], "dark_gray"))] if _k in LORE else []
+    _todas = _lore + _pags + ([_SEMANA] if 1 <= _k <= 7 else [])
     fn(C, f"npc/cartografo/libro/{_k}", [
         "give @s minecraft:written_book[minecraft:written_book_content={"
         + (f'title:"Diario · Día {_k}"' if 1 <= _k <= 7 else 'title:"Diario del Cartógrafo"')
