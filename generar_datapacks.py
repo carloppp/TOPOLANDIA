@@ -15,7 +15,7 @@ import sys
 import zipfile
 
 FORMATO = 121
-VERSION = "0.8.0"
+VERSION = "0.8.1"
 
 PACKS = {}
 
@@ -470,6 +470,9 @@ fn(C, "npc/cartografo/aparecer", [
     'VillagerData:{type:"minecraft:plains",profession:"minecraft:cartographer",level:5}}',
     'summon minecraft:interaction ~ ~ ~ {width:1.0f,height:2.2f,response:1b,Tags:["topos_npc","topos_cartografo"]}',
     "team join topos_npc @e[tag=topos_cartografo,distance=..1]",
+    'summon minecraft:text_display ~ ~2.8 ~ {Tags:["topos_npc","topos_cartografo"],billboard:"center",'
+    'text:[{text:"✦ Diario del día ✦",color:"gold",bold:true},{text:"\\nClic derecho",color:"gray",bold:false}],'
+    'background:1073741824,shadow:1b}',
 ])
 js(C, "data/topos/advancement/npc/cartografo.json", {
     "criteria": {"hablar": {"trigger": "minecraft:player_interacted_with_entity",
@@ -478,12 +481,10 @@ js(C, "data/topos/advancement/npc/cartografo.json", {
 })
 fn(C, "npc/cartografo/hablar", [
     "advancement revoke @s only topos:npc/cartografo",
-    "execute if score #capataz_vencido topos matches 1 run return run dialog show @s topos:cartografo/acto1_fin",
-    "execute if score #minas topos matches 1 run return run dialog show @s topos:cartografo/acto1_minas",
-    "execute if score #dia topos matches 6.. run function topos:npc/cartografo/progreso",
-] + [f"execute if score #dia topos matches {_d} run return run dialog show @s topos:cartografo/dia{_d}" for _d in range(7, 0, -1)] + [
-    "execute if score #acto topos matches 1.. run return run dialog show @s topos:cartografo/acto1",
-    "dialog show @s topos:cartografo/antes",
+    "function topos:npc/cartografo/dar_libro",
+    'title @s actionbar {text:"✦ El Cartógrafo actualizó tu Diario ✦",color:"gold"}',
+    "playsound minecraft:item.book.page_turn master @s ~ ~ ~ 1 1",
+    "execute at @e[type=minecraft:villager,tag=topos_cartografo,limit=1,sort=nearest] run particle minecraft:enchant ~ ~1.6 ~ 0.5 0.6 0.5 1 40",
 ])
 fn(C, "npc/cartografo/progreso", [
     f'tellraw @s [{{text:"El Cartógrafo: ",color:"gold"}},{{text:"Hierro ",color:"gray"}},'
@@ -657,7 +658,7 @@ for _d, (_fecha, _tema, _pars) in DIAS.items():
         f'title @a title {{text:"Día {_d}",color:"gold",bold:true}}',
         f'title @a subtitle {{text:"{_tema}",color:"gray"}}',
         "execute as @a at @s run playsound minecraft:event.raid.horn master @s ~ ~ ~ 0.8 1.2",
-        msg("@a", f"{_fecha}: {_tema}. Hablen con el Cartógrafo en el Campamento."),
+        msg("@a", f"{_fecha}: {_tema}. Su Diario ya se actualizó (si no lo tienen, hablen con el Cartógrafo)."),
     ]
     if _d == 1:
         _cmd = ["execute unless score #acto topos matches 1.. run function topos:admin/iniciar_campana",
@@ -673,9 +674,71 @@ for _d, (_fecha, _tema, _pars) in DIAS.items():
                  msg("@s", "Esta noche (al atardecer) se activa la Luna de Sangre sola. Para forzarla ya: /function lunasangre:forzar", "gray")]
     if _d == 6:
         _cmd += ["function topos:dia/revelar_bocamina"]
+    _cmd += ["execute as @a run function topos:npc/cartografo/dar_libro"]
     fn(C, f"admin/dia/{_d}", _cmd)
 
+# --- Diario del Cartógrafo (libro que se actualiza cada día) -------------------------
+def _pg(*partes):
+    """Una página: lista de (texto, color, negrita)."""
+    return "[" + ",".join(
+        (p if p.startswith("{") else f'{{text:"{p}"}}') if isinstance(p, str) else
+        f'{{text:"{p[0]}",color:"{p[1]}"' + (",bold:true" if len(p) > 2 and p[2] else "") + "}"
+        for p in partes) + "]"
+
+
+_SEMANA = _pg(("Semana 1\\n\\n", "dark_red", True),
+              "Lun · Llegada\\nMar · Mineros Perdidos\\nMié · Cobre Cargado\\nJue · Exploración\\n"
+              "Vie · Luna de Sangre\\nSáb · Preparación\\nDom · Las Minas")
+LIBROS = {
+    0: ("Antes de empezar", [_pg(("Diario\\n\\n", "dark_red", True), "La campaña empieza el\\nlunes 14 de diciembre.\\n\\nVuelve ese día.")]),
+    1: ("Día 1 · Llegada", [_pg(("Día 1 · Llegada\\n\\n", "dark_red", True),
+                               "• Elige cama en las carpas.\\n• Lo común va al Almacén.\\n• Explora y junta recursos.\\n\\n",
+                               ("Mañana: llega el Calderero.", "dark_gray"))]),
+    2: ("Día 2 · Mineros Perdidos", [_pg(("Día 2 · Mineros\\n\\n", "dark_red", True),
+                                        "• Bajo tierra hay Mineros Perdidos (casco de cobre).\\n• Sueltan ",
+                                        ("Engranajes", "gold"), ".\\n\\n", ("Calderero:\\n", "dark_aqua", True),
+                                        "4 cobre oxidado\\n+ 1 Engranaje\\n= 1 ", ("Núcleo", "gold"))]),
+    3: ("Día 3 · Cobre Cargado", [_pg(("Día 3 · Cobre\\n\\n", "dark_red", True),
+                                     "El Calderero forja\\narmadura, espada y pico de ", ("Cobre Cargado", "gold"),
+                                     ".\\n\\nPrecio: Núcleos\\n+ la pieza de netherita.\\n\\n",
+                                     ("Set completo: Prisa\\ny +2 corazones.", "dark_gray"))]),
+    4: ("Día 4 · Exploración", [_pg(("Día 4 · Explorar\\n\\n", "dark_red", True),
+                                   "• Los cofres de estructuras pueden traer ", ("Núcleos", "gold"), ".\\n\\n",
+                                   ("Retos opcionales:\\n", "dark_aqua", True),
+                                   "• Reina Araña\\n  (Guarida Tóxica)\\n• Jefe de la Ciudadela")]),
+    5: ("Día 5 · Luna de Sangre", [_pg(("Día 5 · Luna\\n\\n", "dark_red", True),
+                                      "Esta noche sale la\\n", ("Luna de Sangre", "red"), ".\\n\\n• No se puede dormir.\\n"
+                                      "• A medianoche: Señor de la Sangre.\\n• Sobrevive hasta el amanecer.")]),
+    6: ("Día 6 · Preparación", [_pg(("Día 6 · Preparar\\n\\n", "dark_red", True), ("Bocamina:\\n", "dark_aqua", True),
+                                   "X ", '{score:{name:"#minas_x",objective:"topos"},color:"gold"}',
+                                   "  Z ", '{score:{name:"#minas_z",objective:"topos"},color:"gold"}',
+                                   "\\n\\n• 64 lingotes de hierro al ascensor.\\n• Comida, armadura y antorchas.")]),
+    7: ("Día 7 · Las Minas", [_pg(("Día 7 · Las Minas\\n\\n", "dark_red", True),
+                                 "1. Hierro abre el Pozo\\n2. 16 palancas: capilla\\n3. Placa 1, 2 y 3\\n"
+                                 "4. Puerta Sellada\\n5. ", ("Capataz Hueco", "red"), "\\n\\n",
+                                 ("Cuidado con la grava del techo.", "dark_gray"))]),
+    8: ("Acto I completado", [_pg(("¡Lo lograron!\\n\\n", "dark_red", True),
+                                 "El Fragmento de Piedra es nuestro.\\n\\n", ("Próximo: el Templo Ahogado.", "dark_gray"))]),
+}
+for _k, (_tit, _pags) in LIBROS.items():
+    _todas = _pags + ([_SEMANA] if 1 <= _k <= 7 else [])
+    fn(C, f"npc/cartografo/libro/{_k}", [
+        "give @s minecraft:written_book[minecraft:written_book_content={"
+        + (f'title:"Diario · Día {_k}"' if 1 <= _k <= 7 else 'title:"Diario del Cartógrafo"')
+        + ',author:"El Cartógrafo",pages:[' + ",".join(_todas) + "]},"
+        'minecraft:custom_data={topos:"diario"},minecraft:enchantment_glint_override=true,'
+        'minecraft:lore=[{text:"Se actualiza cada día",color:"gray",italic:false}]]',
+    ])
+fn(C, "npc/cartografo/dar_libro", [
+    "# Reemplaza el Diario del jugador por el del día actual",
+    'clear @s *[minecraft:custom_data~{topos:"diario"}]',
+    "execute if score #capataz_vencido topos matches 1 run return run function topos:npc/cartografo/libro/8",
+] + [f"execute if score #dia topos matches {_d} run return run function topos:npc/cartografo/libro/{_d}" for _d in range(7, 0, -1)] + [
+    "function topos:npc/cartografo/libro/0",
+])
 fn(C, "dia/segundo", [
+    "execute at @e[type=minecraft:villager,tag=topos_cartografo] run particle minecraft:enchant ~ ~1.9 ~ 0.4 0.5 0.4 0.6 6",
+    "execute at @e[type=minecraft:villager,tag=topos_cartografo] run particle minecraft:end_rod ~ ~2.3 ~ 0.3 0.2 0.3 0 1",
     "execute if score #dia topos matches 5 unless score #luna_dia5 topos matches 1 run function topos:dia/luna",
 ])
 fn(C, "dia/luna", [
