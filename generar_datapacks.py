@@ -15,7 +15,7 @@ import sys
 import zipfile
 
 FORMATO = 121
-VERSION = "0.7.1"
+VERSION = "0.8.0"
 
 PACKS = {}
 
@@ -247,7 +247,7 @@ js(C, "pack.mcmeta", {"pack": {
                     {"text": f" v{VERSION}\nReglas, anclas, NPCs, armaduras y diario", "color": "gray"}],
     "min_format": FORMATO, "max_format": FORMATO}})
 tag_fn(C, "minecraft", "load", ["topos:load"])
-tag_fn(C, "topos", "segundo", [])
+tag_fn(C, "topos", "segundo", ["topos:dia/segundo"])
 tag_fn(C, "topos", "diagnostico", [])
 
 fn(C, "load", [
@@ -447,6 +447,8 @@ fn(C, "admin/reiniciar_todo", [
 
 AYUDA = [
     ("Diagnóstico", "topos:admin/diagnostico"), ("Estado", "topos:admin/estado"),
+    ("Construir el Campamento del spawn (en tus pies)", "topos:admin/construir/campamento"),
+    ("Día 1..7 de la semana 1", "topos:admin/dia/"),
     ("Iniciar campaña (día 1)", "topos:admin/iniciar_campana"),
     ("Poner ancla", "topos:admin/ancla/"), ("Mostrar anclas", "topos:admin/ancla/mostrar"),
     ("Abrir puerta", "topos:admin/abrir/"), ("Poner NPC", "topos:admin/npc/"),
@@ -478,13 +480,13 @@ fn(C, "npc/cartografo/hablar", [
     "advancement revoke @s only topos:npc/cartografo",
     "execute if score #capataz_vencido topos matches 1 run return run dialog show @s topos:cartografo/acto1_fin",
     "execute if score #minas topos matches 1 run return run dialog show @s topos:cartografo/acto1_minas",
-    "execute if score #acto topos matches 1.. run function topos:npc/cartografo/progreso",
+    "execute if score #dia topos matches 6.. run function topos:npc/cartografo/progreso",
+] + [f"execute if score #dia topos matches {_d} run return run dialog show @s topos:cartografo/dia{_d}" for _d in range(7, 0, -1)] + [
     "execute if score #acto topos matches 1.. run return run dialog show @s topos:cartografo/acto1",
     "dialog show @s topos:cartografo/antes",
 ])
 fn(C, "npc/cartografo/progreso", [
-    f'tellraw @s [{{text:"El Cartógrafo: ",color:"gold"}},{{text:"Campamento ",color:"gray"}},'
-    f'{{score:{{name:"#campamento",objective:"topos"}}}},{{text:"/1 · Hierro ",color:"gray"}},'
+    f'tellraw @s [{{text:"El Cartógrafo: ",color:"gold"}},{{text:"Hierro ",color:"gray"}},'
     f'{{score:{{name:"#hierro",objective:"topos"}}}},{{text:"/64 · Placas ",color:"gray"}},'
     f'{{score:{{name:"#placas",objective:"topos"}}}},{{text:"/3",color:"gray"}}]',
 ])
@@ -567,6 +569,130 @@ fn(C, "admin/deshabilitar_cobre", [
     msg("@s", "Armadura de Cobre Cargado deshabilitada (el Calderero solo cambia núcleos).", "green"),
 ])
 
+# --- Campamento del spawn (se construye por código, ver campamento.py) -----------------
+import campamento as CAMP  # noqa: E402
+
+CAMP_ORIGEN = "@e[type=minecraft:marker,tag=topos_camp_origen,limit=1]"
+_camp_pasos = CAMP.construir()
+for _i, _cmds in enumerate(_camp_pasos):
+    _sig = ([f"schedule function topos:campamento/construir/p{_i + 1} 5t replace"] if _i + 1 < len(_camp_pasos)
+            else ["schedule function topos:campamento/construir/fin 5t replace"])
+    fn(C, f"campamento/construir/p{_i}", [f"execute at {CAMP_ORIGEN} run {c}" for c in _cmds] + _sig)
+_sx, _sy, _sz = CAMP.SPAWN
+fn(C, "campamento/construir/fin", [
+    f"execute at {CAMP_ORIGEN} run kill @e[type=minecraft:item,distance=..40]",
+    "kill @e[type=minecraft:marker,tag=topos_a_cartografo]",
+    "kill @e[type=minecraft:marker,tag=topos_a_calderero]",
+    "kill @e[type=minecraft:marker,tag=topos_a_spawn]",
+] + [f'execute at {CAMP_ORIGEN} run summon minecraft:marker ~{x + 0.5} ~{y} ~{z + 0.5} {{Tags:["topos_ancla_camp","topos_a_{n}"]}}'
+     for n, (x, y, z) in CAMP.ANCLAS.items()] + [
+    f'execute at {CAMP_ORIGEN} run summon minecraft:marker ~{_sx + 0.5} ~{_sy} ~{_sz + 0.5} {{Tags:["topos_ancla_camp","topos_a_spawn"]}}',
+    f"execute at {CAMP_ORIGEN} run setworldspawn ~{_sx} ~{_sy} ~{_sz}",
+    "kill @e[tag=topos_cartografo]",
+    "execute at @e[type=minecraft:marker,tag=topos_a_cartografo,limit=1] run function topos:npc/cartografo/aparecer",
+    "execute at @e[type=minecraft:marker,tag=topos_a_cartografo,limit=1] as @e[type=minecraft:villager,tag=topos_cartografo,distance=..1] run tp @s ~ ~ ~ 0 0",
+    "# El Calderero solo se queda si ya llegó (día 2 en adelante)",
+    "kill @e[tag=topos_calderero]",
+    "execute if score #dia topos matches 2.. at @e[type=minecraft:marker,tag=topos_a_calderero,limit=1] run function topos:npc/calderero/aparecer",
+    "execute if score #dia topos matches 2.. at @e[type=minecraft:marker,tag=topos_a_calderero,limit=1] as @e[type=minecraft:villager,tag=topos_calderero,distance=..1] run tp @s ~ ~ ~ 0 0",
+    "scoreboard players set #camp_obra topos 0",
+    msg("@a[gamemode=creative]", "Campamento listo. El spawn del mundo quedó frente al arco de entrada.", "green"),
+])
+fn(C, "admin/construir/campamento", [
+    "# Construye el Campamento de Topolandia (49x49) con centro en tus pies. Párate en terreno más o menos plano.",
+    "execute if score #camp_obra topos matches 1 run return run " + msg("@s", "Ya se está construyendo el Campamento.", "red"),
+    "kill @e[type=minecraft:marker,tag=topos_camp_origen]",
+    'execute align xyz run summon minecraft:marker ~ ~ ~ {Tags:["topos_camp_origen"]}',
+    "scoreboard players set #camp_obra topos 1",
+    msg("@s", "Construyendo el Campamento... (unos segundos)", "gold"),
+    "schedule function topos:campamento/construir/p0 10t replace",
+])
+fn(C, "admin/construir/ir_campamento", [f"tp @s {CAMP_ORIGEN}"])
+
+# --- Semana 1 día por día ------------------------------------------------------------
+DIAS = {
+    1: ("Lunes 14", "Llegada al Campamento", [
+        "Bienvenidos a Topolandia. Este Campamento será su casa durante las próximas tres semanas.",
+        "Bajo el valle hay una red de túneles antiguos, y en lo más hondo se abrió la Grieta. Cada noche la corrupción sube un poco más.",
+        "Solo la Llave de Topos puede sellarla, y está rota en tres fragmentos. El primero lo guarda el Capataz Hueco, en el fondo de las Minas Olvidadas.",
+        "Hoy instálense: elijan cama en las carpas, guarden lo común en el almacén y exploren el valle. Mañana llega el Calderero.",
+    ]),
+    2: ("Martes 15", "Mineros Perdidos", [
+        "El Calderero llegó y montó su forja junto a mi carpa.",
+        "Bajo tierra rondan los Mineros Perdidos: zombis y esqueletos con casco de cobre que nunca salieron de las minas. Sueltan Engranajes.",
+        "El Calderero convierte 4 bloques de cobre oxidado y 1 Engranaje en un Núcleo de Cobre Cargado. Junten todos los núcleos que puedan.",
+    ]),
+    3: ("Miércoles 16", "Cobre Cargado", [
+        "Desde hoy el Calderero forja el equipo de Cobre Cargado: armadura, espada y pico, mejores que la netherita.",
+        "Cada pieza pide núcleos y la misma pieza en netherita. Con el set completo tendrán Prisa y dos corazones extra, y los rayos no les harán daño.",
+        "Sigan cazando Mineros Perdidos: los núcleos se acaban rápido.",
+    ]),
+    4: ("Jueves 17", "Exploración", [
+        "El valle está lleno de ruinas, aldeas y fortalezas. Algunas guardan Núcleos escondidos en sus cofres.",
+        "Reto para los valientes: la Reina Araña de la Guarida Tóxica y el Jefe de la Ciudadela Solitaria. No es obligatorio, pero el botín vale la pena.",
+        "Vuelvan antes de que anochezca: mañana el cielo se pondrá rojo.",
+    ]),
+    5: ("Viernes 18", "Luna de Sangre", [
+        "Esta noche sale la Luna de Sangre. Los no-muertos serán más fuertes, llegarán oleadas y nadie podrá dormir.",
+        "A medianoche despierta el Señor de la Sangre. Quédense juntos y cerca del Campamento.",
+        "Si aguantan hasta el amanecer sin morir, habrá recompensa.",
+    ]),
+    6: ("Sábado 19", "Preparación", [
+        "Encontré la Bocamina de las Minas Olvidadas. Les marqué el camino en el chat.",
+        "El ascensor está roto: llévenle 64 lingotes de hierro para abrir el Pozo de Bajada.",
+        "Abajo hay 16 palancas escondidas en las galerías y tres placas que abren la Puerta Sellada. Mañana bajamos: preparen comida, armadura y antorchas.",
+    ]),
+    7: ("Domingo 20", "Las Minas Olvidadas", [
+        "Hoy es el día. Bajen juntos y no se separen.",
+        "Cada placa abre el camino a la siguiente zona. Con las tres en la Puerta Sellada, el Capataz Hueco despertará en su arena.",
+        "Cuidado con el techo: las vigas están podridas y la grava cae sin aviso.",
+    ]),
+}
+for _d, (_fecha, _tema, _pars) in DIAS.items():
+    dialog(f"dia{_d}", f"El Cartógrafo · {_fecha}", _pars)
+    _cmd = [
+        f"# Día {_d} ({_fecha}): {_tema}",
+        f"scoreboard players set #dia topos {_d}",
+        "title @a times 20 80 30",
+        f'title @a title {{text:"Día {_d}",color:"gold",bold:true}}',
+        f'title @a subtitle {{text:"{_tema}",color:"gray"}}',
+        "execute as @a at @s run playsound minecraft:event.raid.horn master @s ~ ~ ~ 0.8 1.2",
+        msg("@a", f"{_fecha}: {_tema}. Hablen con el Cartógrafo en el Campamento."),
+    ]
+    if _d == 1:
+        _cmd = ["execute unless score #acto topos matches 1.. run function topos:admin/iniciar_campana",
+                "scoreboard players set #campamento topos 1"] + _cmd
+    if _d == 2:
+        _cmd += ["execute at @e[type=minecraft:marker,tag=topos_a_calderero,limit=1] run function topos:npc/calderero/aparecer",
+                 "execute at @e[type=minecraft:marker,tag=topos_a_calderero,limit=1] as @e[type=minecraft:villager,tag=topos_calderero,distance=..1] run tp @s ~ ~ ~ 0 0",
+                 msg("@a", "El Calderero llegó al Campamento. Cambia Engranajes y cobre oxidado por Núcleos.", "gold")]
+    if _d == 3:
+        _cmd += ["function topos:admin/habilitar_cobre"]
+    if _d == 5:
+        _cmd += ["scoreboard players set #luna_dia5 topos 0",
+                 msg("@s", "Esta noche (al atardecer) se activa la Luna de Sangre sola. Para forzarla ya: /function lunasangre:forzar", "gray")]
+    if _d == 6:
+        _cmd += ["function topos:dia/revelar_bocamina"]
+    fn(C, f"admin/dia/{_d}", _cmd)
+
+fn(C, "dia/segundo", [
+    "execute if score #dia topos matches 5 unless score #luna_dia5 topos matches 1 run function topos:dia/luna",
+])
+fn(C, "dia/luna", [
+    "# Día 5: al caer la tarde se garantiza la Luna de Sangre (pack LunaDeSangre, objetivo ls)",
+    "execute store result score #hora_dia topos run time query daytime",
+    "execute unless score #hora_dia topos matches 12200..12900 run return 0",
+    "scoreboard players set #luna_dia5 topos 1",
+    "scoreboard players set #aviso ls 1",
+    'tellraw @a {text:"☾ El cielo se tiñe de rojo... prepárense. Esta noche nadie dormirá.",color:"red",italic:true}',
+])
+fn(C, "dia/revelar_bocamina", [
+    "execute unless score #minas_x topos = #minas_x topos run return run " + msg("@a", "La Bocamina está al pie de la montaña. Pregúntenle al admin por el camino.", "gold"),
+    f'tellraw @a [{PREFIX},{{text:"La Bocamina de las Minas Olvidadas está en X ",color:"gold"}},'
+    '{score:{name:"#minas_x",objective:"topos"},color:"yellow"},{text:"  Z ",color:"gold"},'
+    '{score:{name:"#minas_z",objective:"topos"},color:"yellow"},{text:" (a nivel del suelo).",color:"gold"}]',
+])
+
 # --- Núcleos en cofres de estructuras (vanilla y packs del servidor) -------------------
 # Lista de tablas de cofre sacada de servidor/*.zip (Terralith, D&T, Incendium, t_and_t...) + vanilla.
 _TABLAS_COFRES = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "tablas_cofres.json"), encoding="utf-8"))
@@ -598,7 +724,7 @@ js(C, "data/topos/advancement/diario/raiz.json", {
     "criteria": {"hecho": {"trigger": "minecraft:impossible"}},
 })
 DIARIO = [  # id, padre, icono, título, descripción, condición, marco
-    ("s1_campamento", "raiz", "minecraft:campfire", "El Campamento", "Levanten la base común del grupo.", "#campamento topos matches 1", "task"),
+    ("s1_campamento", "raiz", "minecraft:campfire", "El Campamento", "Lleguen al Campamento y hablen con el Cartógrafo.", "#campamento topos matches 1", "task"),
     ("s1_hierro", "s1_campamento", "minecraft:iron_ingot", "Ascensor reparado", "Entreguen 64 lingotes de hierro en el ascensor de la mina.", "#hierro topos matches 64..", "task"),
     ("s1_deposito", "s1_hierro", "minecraft:chest", "La sala del depósito", "Sobrevivan a las tres oleadas de mineros corruptos.", "#oleada topos matches 4", "task"),
     ("s1_placas", "s1_deposito", "minecraft:heavy_weighted_pressure_plate", "Las tres placas", "Recuperen las placas de la capilla, el depósito y la fundición, y pónganlas en la Puerta Sellada.", "#placas topos matches 3..", "task"),
@@ -1410,6 +1536,8 @@ fn(S, "admin/construir/minas", [
     "kill @e[tag=topos_emb_mob]",
     "kill @e[tag=topos_fundidor]",
     'execute align xyz run summon minecraft:marker ~ ~ ~ {Tags:["topos_minas_origen"]}',
+    "execute store result score #minas_x topos run data get entity @s Pos[0]",
+    "execute store result score #minas_z topos run data get entity @s Pos[2]",
     EN_ORIGEN + "forceload add ~-82 ~-80 ~82 ~76",
     "scoreboard players set #minas_obra topos 1",
     "scoreboard players set #capilla topos 0",

@@ -929,7 +929,7 @@ def campamento():
     contenedor(7, 0, 61, "t1", "chest", "west")
     for x in (-12, -6, 6, 12):
         put(x, 0, 46, "minecraft:dark_oak_fence"); put(x, 1, 46, "minecraft:lantern")
-    ancla(0, 0, 55, "topos_a_calderero")
+    # (El Calderero ahora vive en el Campamento del spawn: ver campamento.py)
 
 
 def escalera_pozo():
