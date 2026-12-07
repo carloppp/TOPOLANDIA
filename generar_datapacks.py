@@ -15,7 +15,7 @@ import sys
 import zipfile
 
 FORMATO = 121
-VERSION = "0.6.7"
+VERSION = "0.7.0"
 
 PACKS = {}
 
@@ -66,19 +66,20 @@ def item(key, base, comps):
     ITEMS[key] = (base, comps)
 
 
-item("esquirla", "minecraft:jigsaw", {
-    "minecraft:item_model": '"minecraft:prismarine_crystals"',
-    "minecraft:item_name": txt("Esquirla de Rayo", "aqua"),
-    "minecraft:lore": lore(("Cae cuando un rayo golpea un pararrayos.", "gray"),
+item("engranaje", "minecraft:jigsaw", {
+    "minecraft:item_model": '"minecraft:copper_nugget"',
+    "minecraft:item_name": txt("Engranaje del Minero Perdido", "#C9783E"),
+    "minecraft:lore": lore(("Lo sueltan los Mineros Perdidos (casco de cobre)", "gray"),
+                           ("que rondan bajo tierra.", "gray"),
                            ("Material de TOPOS", "dark_aqua")),
-    "minecraft:custom_data": '{topos:"esquirla"}',
+    "minecraft:custom_data": '{topos:"engranaje"}',
     "minecraft:enchantment_glint_override": "true",
     "minecraft:rarity": '"uncommon"',
 })
 item("nucleo", "minecraft:structure_block", {
     "minecraft:item_model": '"minecraft:echo_shard"',
     "minecraft:item_name": txt("Núcleo de Cobre Cargado", "gold"),
-    "minecraft:lore": lore(("Cobre oxidado y un rayo atrapado.", "gray"),
+    "minecraft:lore": lore(("Cobre oxidado y un engranaje perdido.", "gray"),
                            ("El Calderero lo cambia por armadura.", "gray"),
                            ("Material de TOPOS", "dark_aqua")),
     "minecraft:custom_data": '{topos:"nucleo"}',
@@ -217,7 +218,7 @@ def cost(key, n):
     """Precio de aldeano. La base (jigsaw/structure_block) no se consigue en survival
     y solo un op puede colocarla, así que el precio no depende de los componentes."""
     base, comps = ITEMS[key]
-    # Se listan nombre, modelo y datos para que el aldeano muestre el objeto real (la Esquirla,
+    # Se listan nombre, modelo y datos para que el aldeano muestre el objeto real (el Engranaje,
     # el Núcleo) y no el bloque base. El aldeano exige que esos componentes coincidan exactamente.
     keys = ("minecraft:item_name", "minecraft:item_model", "minecraft:custom_data")
     c = ",".join(f'"{k}":{comps[k]}' for k in keys if k in comps)
@@ -383,7 +384,7 @@ fn(C, "admin/semana3", [
 ])
 fn(C, "admin/tormenta", [
     "weather thunder 600s",
-    'title @a actionbar {text:"⚡ Se acerca una tormenta... ¡a los pararrayos! ⚡",color:"aqua"}',
+    'title @a actionbar {text:"⚡ Se acerca una tormenta... ⚡",color:"aqua"}',
     "execute as @a at @s run playsound minecraft:entity.lightning_bolt.thunder weather @s ~ ~ ~ 0.6 1",
     msg("@s", "Tormenta de 10 minutos iniciada.", "green"),
 ])
@@ -405,7 +406,7 @@ for key in ITEMS:
     fn(C, f"admin/dar/{key}", [give(key)])
 fn(C, "admin/dar/placas", [give("placa_1"), give("placa_2"), give("placa_3")])
 fn(C, "admin/dar/set_cobre", [give(f"cobre_{p[0]}") for p in PIEZAS] + [give(f"cobre_{k}") for k in HERRAMIENTAS_COBRE])
-fn(C, "admin/dar/kit_prueba", [give("esquirla", 8), give("nucleo", 17), "give @s minecraft:oxidized_copper 32",
+fn(C, "admin/dar/kit_prueba", [give("engranaje", 8), give("nucleo", 17), "give @s minecraft:oxidized_copper 32",
                                "give @s minecraft:netherite_helmet", "give @s minecraft:netherite_chestplate",
                                "give @s minecraft:netherite_leggings", "give @s minecraft:netherite_boots"])
 
@@ -520,8 +521,8 @@ dialog("acto1_fin", "El Cartógrafo · Fragmento de Piedra", [
 ], "Hasta pronto")
 
 _TR_NUCLEO = [
-    trade('{id:"minecraft:oxidized_copper",count:4}', stack_snbt("nucleo"), cost("esquirla", 1)),
-    trade('{id:"minecraft:waxed_oxidized_copper",count:4}', stack_snbt("nucleo"), cost("esquirla", 1)),
+    trade('{id:"minecraft:oxidized_copper",count:4}', stack_snbt("nucleo"), cost("engranaje", 1)),
+    trade('{id:"minecraft:waxed_oxidized_copper",count:4}', stack_snbt("nucleo"), cost("engranaje", 1)),
 ]
 _TR_COBRE = [
     trade(cost("nucleo", SETS["cobre"]["precio"][i]), stack_snbt(f"cobre_{p[0]}"), f'{{id:"minecraft:netherite_{p[1]}",count:1}}')
@@ -564,6 +565,25 @@ fn(C, "admin/deshabilitar_cobre", [
     "scoreboard players set #cobre_ok topos 0",
     "execute as @e[type=minecraft:villager,tag=topos_calderero] at @s run function topos:npc/calderero/aparecer_basico",
     msg("@s", "Armadura de Cobre Cargado deshabilitada (el Calderero solo cambia núcleos).", "green"),
+])
+
+# --- Núcleos en cofres de estructuras (vanilla y packs del servidor) -------------------
+# Lista de tablas de cofre sacada de servidor/*.zip (Terralith, D&T, Incendium, t_and_t...) + vanilla.
+_TABLAS_COFRES = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "tablas_cofres.json"), encoding="utf-8"))
+PROB_NUCLEO_COFRE = 6  # % por cofre de estructura abierto por primera vez
+js(C, "data/topos/advancement/cofres/nucleo.json", {
+    "criteria": {f"t{i}": {"trigger": "minecraft:player_generates_container_loot", "conditions": {"loot_table": t}}
+                 for i, t in enumerate(_TABLAS_COFRES)},
+    "requirements": [[f"t{i}" for i in range(len(_TABLAS_COFRES))]],
+    "rewards": {"function": "topos:cofres/nucleo"},
+})
+fn(C, "cofres/nucleo", [
+    "advancement revoke @s only topos:cofres/nucleo",
+    "execute store result score #r topos run random value 1..100",
+    f"execute if score #r topos matches {PROB_NUCLEO_COFRE + 1}.. run return 0",
+    give("nucleo"),
+    msg("@s", "¡Encontraste un Núcleo de Cobre Cargado escondido en el cofre!", "gold"),
+    "playsound minecraft:block.amethyst_block.chime master @s ~ ~ ~ 1 1.4",
 ])
 
 # --- Diario de misión (advancements) ---------------------------------------
@@ -643,6 +663,7 @@ fn(S, "semana1/tick", [
 ])
 fn(S, "semana1/segundo", [
     "execute as @e[type=minecraft:zombie,tag=!topos_visto] at @s run function topos:semana1/minero/revisar",
+    "execute as @e[type=minecraft:skeleton,tag=!topos_visto] at @s run function topos:semana1/perdido/revisar_esqueleto",
     "execute as @e[type=minecraft:marker,tag=topos_trampa] at @s run function topos:semana1/trampa/revisar",
     "execute if score #placas topos matches ..2 at @e[type=minecraft:marker,tag=topos_a_puerta_minas,limit=1] "
     "as @a[distance=..4,gamemode=!spectator] run function topos:semana1/placas/entregar",
@@ -660,7 +681,7 @@ fn(S, "semana1/segundo", [
     "execute if score #capataz topos matches 0 run kill @e[tag=topos_cap_esbirro]",
 ])
 
-# --- Esquirlas de Rayo ---------------------------------------------------------
+# --- Rayos (la armadura de Cobre Cargado protege) ---------------------------------------------------------
 ITEM_SEGURO = "Invulnerable:1b,PickupDelay:10"
 fn(S, "semana1/rayo_proteger", [
     "effect give @s minecraft:resistance 1 4 true",
@@ -670,18 +691,51 @@ fn(S, "semana1/rayo", [
     "tag @s add topos_rayo",
     "# Cobre Cargado: cualquier pieza protege del rayo (resistencia total 1 s y sin fuego)",
     'execute as @a[distance=..6] if items entity @s armor.* *[minecraft:custom_data~{topos_set:"cobre"}] run function topos:semana1/rayo_proteger',
-    "execute unless block ~ ~-1 ~ #topos:pararrayos unless block ~ ~ ~ #topos:pararrayos run return 0",
-    "execute store result score #r topos run random value 2..3",
-    summon_item("esquirla", 1, "~ ~0.5 ~", ITEM_SEGURO),
-    summon_item("esquirla", 1, "~ ~0.5 ~", ITEM_SEGURO),
-    "execute if score #r topos matches 3 run " + summon_item("esquirla", 1, "~ ~0.5 ~", ITEM_SEGURO),
-    "particle minecraft:electric_spark ~ ~0.5 ~ 0.3 0.3 0.3 0.3 40 force",
+])
+
+# --- Mineros Perdidos (sueltan Engranajes) ---
+fn(S, "semana1/perdido/bajo_tierra", [
+    "# Éxito si la entidad está bajo tierra: lejos de la superficie de su columna y por debajo de Y=50",
+    "execute unless entity @s[y=-64,dy=114] run return fail",
+    "execute positioned over motion_blocking_no_leaves if entity @s[distance=..4] run return fail",
+    "return 1",
+])
+fn(S, "semana1/perdido/revisar_esqueleto", [
+    "tag @s add topos_visto",
+    "execute if data entity @s CustomName run return 0",
+    "execute if entity @s[tag=topos_cap_esbirro] run return 0",
+    "execute store result score #r topos run random value 1..100",
+    "execute if score #r topos matches ..20 if function topos:semana1/perdido/bajo_tierra run function topos:semana1/perdido/convertir_esqueleto",
+])
+_PERDIDO_CASCO = 'head:{id:"minecraft:copper_helmet",count:1}'
+fn(S, "semana1/perdido/convertir_zombi", [
+    "data merge entity @s {CustomName:" + txt("Minero Perdido", "#C9783E") + ",CanPickUpLoot:0b,"
+    'DeathLootTable:"topos:entidades/minero_perdido_zombi",'
+    'equipment:{mainhand:{id:"minecraft:stone_pickaxe",count:1},' + _PERDIDO_CASCO + '},'
+    "drop_chances:{mainhand:0.0f,head:0.0f}}",
+    "tag @s add topos_perdido",
+])
+fn(S, "semana1/perdido/convertir_esqueleto", [
+    "data merge entity @s {CustomName:" + txt("Minero Perdido", "#C9783E") + ",CanPickUpLoot:0b,"
+    'DeathLootTable:"topos:entidades/minero_perdido_esqueleto",'
+    "equipment:{" + _PERDIDO_CASCO + "},drop_chances:{head:0.0f}}",
+    "tag @s add topos_perdido",
+])
+fn(S, "admin/prueba/minero_perdido", [
+    'summon minecraft:zombie ~ ~ ~ {Tags:["topos_visto"]}',
+    "execute as @e[type=minecraft:zombie,distance=..1,limit=1,sort=nearest] run function topos:semana1/perdido/convertir_zombi",
+    'summon minecraft:skeleton ~2 ~ ~ {Tags:["topos_visto"]}',
+    "execute positioned ~2 ~ ~ as @e[type=minecraft:skeleton,distance=..1,limit=1,sort=nearest] run function topos:semana1/perdido/convertir_esqueleto",
+    msg("@s", "Dos Mineros Perdidos de prueba (zombi y esqueleto).", "green"),
 ])
 
 # --- Mineros corruptos ----------------------------------------------------------
 fn(S, "semana1/minero/revisar", [
     "tag @s add topos_visto",
     "execute if data entity @s CustomName run return 0",
+    "# Bajo tierra, 1 de cada 5 es un Minero Perdido (suelta Engranajes)",
+    "execute store result score #r topos run random value 1..100",
+    "execute if score #r topos matches ..20 if function topos:semana1/perdido/bajo_tierra run return run function topos:semana1/perdido/convertir_zombi",
     "execute unless entity @s[y=-64,dy=104] run return 0",
     "execute store result score #r topos run random value 1..100",
     "execute if score #r topos matches ..35 run function topos:semana1/minero/convertir",
@@ -835,7 +889,7 @@ fn(S, "semana1/oleada/reiniciar", [
 ])
 fn(S, "semana1/oleada/completar", [
     "execute at @e[type=minecraft:marker,tag=topos_a_oleada,limit=1] run " + summon_item("placa_2", 1, "~ ~1 ~", "Invulnerable:1b"),
-    "execute at @e[type=minecraft:marker,tag=topos_a_oleada,limit=1] run " + summon_item("esquirla", 3, "~ ~1 ~", "Invulnerable:1b"),
+    "execute at @e[type=minecraft:marker,tag=topos_a_oleada,limit=1] run " + summon_item("engranaje", 3, "~ ~1 ~", "Invulnerable:1b"),
     "execute at @e[type=minecraft:marker,tag=topos_a_oleada,limit=1] run summon minecraft:item ~ ~1 ~ {Item:{id:\"minecraft:iron_block\",count:4},Invulnerable:1b}",
     'title @a[distance=..60] title {text:"Depósito despejado",color:"gold"}',
     msg("@a", "La sala del depósito está despejada: ahí quedó la Placa del Río. Quien la recoja abrirá el paso a las Vías.", "gold"),
@@ -1223,10 +1277,10 @@ fn(S, "semana1/capataz/victoria", [
     f"execute at {ARENA} run particle minecraft:totem_of_undying ~ ~1 ~ 1 1 1 0.5 200 force",
 ])
 fn(S, "semana1/capataz/recompensa", [
-    give("esquirla", 6),
+    give("engranaje", 6),
     give("nucleo", 2),
     "xp add @s 15 levels",
-    msg("@s", "Recibiste 6 Esquirlas de Rayo, 2 Núcleos y 15 niveles.", "green"),
+    msg("@s", "Recibiste 6 Engranajes, 2 Núcleos y 15 niveles.", "green"),
 ])
 
 
@@ -1248,8 +1302,8 @@ def libro(ench, lvl, w):
 
 
 def custom(key, w, color, nombre):
-    base = {"esquirla": "minecraft:jigsaw", "nucleo": "minecraft:structure_block"}[key]
-    modelo = {"esquirla": "minecraft:prismarine_crystals", "nucleo": "minecraft:echo_shard"}[key]
+    base = {"engranaje": "minecraft:jigsaw", "nucleo": "minecraft:structure_block"}[key]
+    modelo = {"engranaje": "minecraft:copper_nugget", "nucleo": "minecraft:echo_shard"}[key]
     return {"type": "minecraft:item", "name": base, "weight": w, "modifier": {
         "type": "minecraft:set_components", "components": {
             "minecraft:item_name": {"text": nombre, "color": color},
@@ -1259,7 +1313,7 @@ def custom(key, w, color, nombre):
             "minecraft:lore": [{"text": "Material de TOPOS", "color": "dark_aqua", "italic": False}]}}}
 
 
-ESQ = lambda w: custom("esquirla", w, "aqua", "Esquirla de Rayo")
+ESQ = lambda w: custom("engranaje", w, "#C9783E", "Engranaje del Minero Perdido")
 NUC = lambda w: custom("nucleo", w, "gold", "Núcleo de Cobre Cargado")
 VACIO = lambda w: {"type": "minecraft:empty", "weight": w}
 
@@ -1292,6 +1346,16 @@ for tier, pools in BOTIN.items():
     js(S, f"data/topos/loot_table/minas/{tier}.json", {
         "type": "minecraft:chest",
         "pools": [{"rolls": {"type": "minecraft:uniform", "min": a, "max": b} if a != b else a, "entries": e} for a, b, e in pools],
+    })
+for _m in ("zombi", "esqueleto"):
+    _vanilla = {"zombi": "minecraft:entities/zombie", "esqueleto": "minecraft:entities/skeleton"}[_m]
+    js(S, f"data/topos/loot_table/entidades/minero_perdido_{_m}.json", {
+        "type": "minecraft:entity",
+        "pools": [
+            {"rolls": 1, "entries": [{"type": "minecraft:loot_table", "value": _vanilla}]},
+            {"rolls": 1, "entries": [ESQ(1)]},
+            {"rolls": 1, "entries": [VACIO(70), ESQ(30)]},
+        ],
     })
 fn(S, "admin/prueba/botin", [
     "# Pone 4 cofres de prueba (uno por nivel) en fila hacia el este",
@@ -1595,7 +1659,7 @@ fn(S, "minas/fundidor/vencido", [
     "scoreboard players set #fundidor topos 2",
     "bossbar set topos:fundidor visible false",
     f"execute at {AF} run " + summon_item("placa_3", 1, "~ ~1 ~", "Invulnerable:1b"),
-    f"execute at {AF} run " + summon_item("esquirla", 2, "~ ~1 ~", "Invulnerable:1b"),
+    f"execute at {AF} run " + summon_item("engranaje", 2, "~ ~1 ~", "Invulnerable:1b"),
     f"execute at {AF} run summon minecraft:experience_orb ~ ~1 ~ {{Value:200}}",
     f"execute at {AF} run playsound minecraft:ui.toast.challenge_complete master @a[distance=..40] ~ ~ ~ 1 1",
     f'execute at {AF} run tellraw @a [{PREFIX},{{selector:"@p[distance=..40,gamemode=!spectator]",color:"aqua"}},{{text:" y su grupo derrotaron al Fundidor. La Placa de la Raíz quedó en la fundición.",color:"gold"}}]',
