@@ -15,7 +15,7 @@ import sys
 import zipfile
 
 FORMATO = 121
-VERSION = "0.8.3"
+VERSION = "0.8.4"
 
 PACKS = {}
 
@@ -601,7 +601,9 @@ fn(C, "campamento/construir/fin", [
 ])
 fn(C, "admin/construir/campamento", [
     "# Construye el Campamento de Topolandia (49x49) con centro en tus pies. Párate en terreno más o menos plano.",
-    "execute if score #camp_obra topos matches 1 run return run " + msg("@s", "Ya se está construyendo el Campamento.", "red"),
+    "# Si quedó una obra a medias, se cancela y se empieza de nuevo",
+] + [f"schedule clear topos:campamento/construir/p{_i}" for _i in range(len(_camp_pasos))] + [
+    "schedule clear topos:campamento/construir/fin",
     "kill @e[type=minecraft:marker,tag=topos_camp_origen]",
     'execute align xyz run summon minecraft:marker ~ ~ ~ {Tags:["topos_camp_origen"]}',
     "scoreboard players set #camp_obra topos 1",
@@ -753,8 +755,8 @@ fn(C, "dia/segundo", [
 ])
 fn(C, "dia/luna", [
     "# Día 5: al caer la tarde se garantiza la Luna de Sangre (pack LunaDeSangre, objetivo ls)",
-    "execute store result score #hora_dia topos run time query daytime",
-    "execute unless score #hora_dia topos matches 12200..12900 run return 0",
+    "# 26.3: la hora del día la lleva el pack LunaDeSangre en #hora ls (time query minecraft:day)",
+    "execute unless score #hora ls matches 12200..12900 run return 0",
     "scoreboard players set #luna_dia5 topos 1",
     "scoreboard players set #aviso ls 1",
     'tellraw @a {text:"☾ El cielo se tiñe de rojo... prepárense. Esta noche nadie dormirá.",color:"red",italic:true}',
@@ -1950,7 +1952,7 @@ _CAND = ["air", "light", "cave_air", "bone_block", "black_concrete", "magma_bloc
          "iron_block", "gold_block", "raw_gold_block", "raw_iron_block", "deepslate", "cobbled_deepslate",
          "polished_blackstone", "blackstone", "tuff", "sandstone", "smooth_sandstone", "birch_planks", "glass",
          "tinted_glass", "white_stained_glass", "light_gray_stained_glass", "black_stained_glass", "beacon",
-         "sea_pickle", "crying_obsidian", "obsidian", "chain", "iron_chain", "dark_oak_log", "dark_oak_planks",
+         "sea_pickle", "crying_obsidian", "obsidian", "iron_chain", "dark_oak_log", "dark_oak_planks",
          "polished_andesite", "andesite", "stone", "bone_block", "skeleton_skull", "wither_skeleton_skull",
          "glow_lichen", "amethyst_block", "jack_o_lantern", "campfire", "soul_campfire", "deepslate_bricks"]
 fn(S, "admin/minas/leer_celda", [

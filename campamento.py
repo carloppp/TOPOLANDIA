@@ -109,7 +109,7 @@ def _carpa_cartografo(o):
     o.set(cx - 3, 0, cz + 2, "minecraft:loom")
     o.fill(cx - 1, 0, cz, cx + 1, 0, cz + 2, "minecraft:red_carpet")
     o.set(cx, 3, cz, "minecraft:lantern[hanging=true]")
-    o.fill(cx, 4, cz, cx, 6, cz, "minecraft:chain")
+    o.fill(cx, 4, cz, cx, 6, cz, "minecraft:iron_chain[axis=y]")
     # Letrero
     o.set(cx + 2, 0, z2 + 1, "minecraft:spruce_fence")
     o.set(cx + 2, 1, z2 + 1, 'minecraft:spruce_sign[rotation=0]{front_text:{messages:["","El Cartógrafo","Mapas e historia",""]}}')
