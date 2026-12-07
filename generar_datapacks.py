@@ -15,7 +15,7 @@ import sys
 import zipfile
 
 FORMATO = 121
-VERSION = "0.8.4"
+VERSION = "0.8.5"
 
 PACKS = {}
 
@@ -581,7 +581,8 @@ for _i, _cmds in enumerate(_camp_pasos):
     fn(C, f"campamento/construir/p{_i}", [f"execute at {CAMP_ORIGEN} run {c}" for c in _cmds] + _sig)
 _sx, _sy, _sz = CAMP.SPAWN
 fn(C, "campamento/construir/fin", [
-    f"execute at {CAMP_ORIGEN} run kill @e[type=minecraft:item,distance=..40]",
+    f"execute at {CAMP_ORIGEN} run kill @e[type=minecraft:item,distance=..{CAMP.RT + 12}]",
+    f"execute at {CAMP_ORIGEN} run forceload remove ~-{CAMP.RT} ~-{CAMP.RT} ~{CAMP.RT} ~{CAMP.RT}",
     "kill @e[type=minecraft:marker,tag=topos_a_cartografo]",
     "kill @e[type=minecraft:marker,tag=topos_a_calderero]",
     "kill @e[type=minecraft:marker,tag=topos_a_spawn]",
@@ -597,18 +598,19 @@ fn(C, "campamento/construir/fin", [
     "execute if score #dia topos matches 2.. at @e[type=minecraft:marker,tag=topos_a_calderero,limit=1] run function topos:npc/calderero/aparecer",
     "execute if score #dia topos matches 2.. at @e[type=minecraft:marker,tag=topos_a_calderero,limit=1] as @e[type=minecraft:villager,tag=topos_calderero,distance=..1] run tp @s ~ ~ ~ 0 0",
     "scoreboard players set #camp_obra topos 0",
-    msg("@a[gamemode=creative]", "Campamento listo. El spawn del mundo quedó frente al arco de entrada.", "green"),
+    msg("@a[gamemode=creative]", "Campamento listo. El spawn del mundo quedó junto a la puerta sur, frente al tablón.", "green"),
 ])
 fn(C, "admin/construir/campamento", [
-    "# Construye el Campamento de Topolandia (49x49) con centro en tus pies. Párate en terreno más o menos plano.",
+    f"# Construye el Campamento de Topolandia y su entorno ({2 * CAMP.RT + 1}x{2 * CAMP.RT + 1}) con centro en tus pies. Párate en terreno más o menos plano.",
     "# Si quedó una obra a medias, se cancela y se empieza de nuevo",
 ] + [f"schedule clear topos:campamento/construir/p{_i}" for _i in range(len(_camp_pasos))] + [
     "schedule clear topos:campamento/construir/fin",
     "kill @e[type=minecraft:marker,tag=topos_camp_origen]",
     'execute align xyz run summon minecraft:marker ~ ~ ~ {Tags:["topos_camp_origen"]}',
+    f"execute at {CAMP_ORIGEN} run forceload add ~-{CAMP.RT} ~-{CAMP.RT} ~{CAMP.RT} ~{CAMP.RT}",
     "scoreboard players set #camp_obra topos 1",
-    msg("@s", "Construyendo el Campamento... (unos segundos)", "gold"),
-    "schedule function topos:campamento/construir/p0 10t replace",
+    msg("@s", "Construyendo el Campamento y su entorno... (unos 15 segundos, no te muevas)", "gold"),
+    "schedule function topos:campamento/construir/p0 40t replace",
 ])
 fn(C, "admin/construir/ir_campamento", [f"tp @s {CAMP_ORIGEN}"])
 
