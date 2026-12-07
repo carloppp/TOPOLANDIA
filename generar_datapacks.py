@@ -15,7 +15,7 @@ import sys
 import zipfile
 
 FORMATO = 121
-VERSION = "0.8.2"
+VERSION = "0.8.3"
 
 PACKS = {}
 
@@ -731,7 +731,7 @@ LORE = {
 }
 for _k, (_tit, _pags) in LIBROS.items():
     _lore = [_pg((LORE[_k], "dark_gray"))] if _k in LORE else []
-    _todas = _lore + _pags + ([_SEMANA] if 1 <= _k <= 7 else [])
+    _todas = _lore + _pags
     fn(C, f"npc/cartografo/libro/{_k}", [
         "give @s minecraft:written_book[minecraft:written_book_content={"
         + (f'title:"Diario · Día {_k}"' if 1 <= _k <= 7 else 'title:"Diario del Cartógrafo"')

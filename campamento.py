@@ -198,14 +198,15 @@ def _almacen(o):
     o.set(x2 + 1, 1, cz - 2, 'minecraft:spruce_sign[rotation=12]{front_text:{messages:["","Almacén","del grupo",""]}}')
 
 
+# Letreros del arco (sin revelar el plan de la semana)
 PLAN = [
-    ("Lun 14", "Llegada al", "Campamento", ""),
-    ("Mar 15", "Mineros", "Perdidos", "(Engranajes)"),
-    ("Mié 16", "Se habilita el", "Cobre Cargado", ""),
-    ("Jue 17", "Exploración", "de estructuras", ""),
-    ("Vie 18", "Luna de", "Sangre", ""),
-    ("Sáb 19", "Preparación", "y la Bocamina", ""),
-    ("Dom 20", "Las Minas", "Olvidadas", "y el Capataz"),
+    ("", "Bienvenidos", "a Topolandia", ""),
+    ("", "Pásenla", "bien", ""),
+    ("", "Hablen con el", "Cartógrafo", "cada día"),
+    ("", "Su Diario", "les dirá", "qué hacer"),
+    ("", "No bajen", "solos", ""),
+    ("", "Cuiden el", "Campamento", ""),
+    ("", "Suerte,", "aventureros", ""),
 ]
 
 
