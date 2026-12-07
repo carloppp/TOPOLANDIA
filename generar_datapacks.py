@@ -15,7 +15,7 @@ import sys
 import zipfile
 
 FORMATO = 121
-VERSION = "0.6.5"
+VERSION = "0.6.7"
 
 PACKS = {}
 
@@ -154,6 +154,44 @@ for set_id in SETS:
         item(f"{set_id}_{p[0]}", *armor_item(set_id, i))
 
 
+# Herramientas de Cobre Cargado (mejores que netherita: espada 10 de daño vs 8, pico 12 de velocidad vs 9)
+def _mod(tipo, val, mid):
+    return (f'{{type:"minecraft:{tipo}",amount:{val},id:"minecraft:{mid}",'
+            f'operation:"add_value",slot:"mainhand"}}')
+
+
+HERRAMIENTAS_COBRE = {
+    # clave: (base netherita, nombre, daño extra, velocidad de ataque, lore, precio en núcleos)
+    "espada": ("sword", "Espada de Cobre Cargado", 9, -2.4,
+               "Daño 10 (netherita: 8)", 6),
+    "pico": ("pickaxe", "Pico de Cobre Cargado", 6, -2.8,
+             "Pica más rápido que la netherita", 5),
+}
+
+
+def herramienta_cobre(clave):
+    base, nombre, dano, vel, linea, _ = HERRAMIENTAS_COBRE[clave]
+    comps = {
+        "minecraft:item_name": txt(nombre, SETS["cobre"]["color"]),
+        "minecraft:lore": lore((linea, "gray"), ("Herramienta de TOPOS", "dark_aqua")),
+        "minecraft:custom_data": f'{{topos_herramienta:"cobre_{clave}"}}',
+        "minecraft:attribute_modifiers": "[" + _mod("attack_damage", dano, "base_attack_damage") + ","
+                                         + _mod("attack_speed", vel, "base_attack_speed") + "]",
+        "minecraft:max_damage": "2500",
+        "minecraft:repairable": f'{{items:"{SETS["cobre"]["repara"]}"}}',
+        "minecraft:rarity": '"epic"',
+    }
+    if clave == "pico":
+        comps["minecraft:tool"] = ('{rules:[{blocks:"#minecraft:incorrect_for_netherite_tool",correct_for_drops:false},'
+                                   '{blocks:"#minecraft:mineable/pickaxe",speed:12.0f,correct_for_drops:true}],'
+                                   'default_mining_speed:1.0f,damage_per_block:1}')
+    return f"minecraft:netherite_{base}", comps
+
+
+for _k in HERRAMIENTAS_COBRE:
+    item(f"cobre_{_k}", *herramienta_cobre(_k))
+
+
 def give(key, n=1, target="@s"):
     base, comps = ITEMS[key]
     c = ",".join(f"{k}={v}" for k, v in comps.items())
@@ -179,7 +217,11 @@ def cost(key, n):
     """Precio de aldeano. La base (jigsaw/structure_block) no se consigue en survival
     y solo un op puede colocarla, así que el precio no depende de los componentes."""
     base, comps = ITEMS[key]
-    return f'{{id:"{base}",count:{n},components:{{"minecraft:custom_data":{comps["minecraft:custom_data"]}}}}}'
+    # Se listan nombre, modelo y datos para que el aldeano muestre el objeto real (la Esquirla,
+    # el Núcleo) y no el bloque base. El aldeano exige que esos componentes coincidan exactamente.
+    keys = ("minecraft:item_name", "minecraft:item_model", "minecraft:custom_data")
+    c = ",".join(f'"{k}":{comps[k]}' for k in keys if k in comps)
+    return f'{{id:"{base}",count:{n},components:{{{c}}}}}'
 
 
 def trade(buy, sell, buy_b=None):
@@ -362,7 +404,7 @@ fn(C, "admin/npc/quitar_cercano", [
 for key in ITEMS:
     fn(C, f"admin/dar/{key}", [give(key)])
 fn(C, "admin/dar/placas", [give("placa_1"), give("placa_2"), give("placa_3")])
-fn(C, "admin/dar/set_cobre", [give(f"cobre_{p[0]}") for p in PIEZAS])
+fn(C, "admin/dar/set_cobre", [give(f"cobre_{p[0]}") for p in PIEZAS] + [give(f"cobre_{k}") for k in HERRAMIENTAS_COBRE])
 fn(C, "admin/dar/kit_prueba", [give("esquirla", 8), give("nucleo", 17), "give @s minecraft:oxidized_copper 32",
                                "give @s minecraft:netherite_helmet", "give @s minecraft:netherite_chestplate",
                                "give @s minecraft:netherite_leggings", "give @s minecraft:netherite_boots"])
@@ -484,6 +526,9 @@ _TR_NUCLEO = [
 _TR_COBRE = [
     trade(cost("nucleo", SETS["cobre"]["precio"][i]), stack_snbt(f"cobre_{p[0]}"), f'{{id:"minecraft:netherite_{p[1]}",count:1}}')
     for i, p in enumerate(PIEZAS)
+] + [
+    trade(cost("nucleo", h[5]), stack_snbt(f"cobre_{k}"), f'{{id:"minecraft:netherite_{h[0]}",count:1}}')
+    for k, h in HERRAMIENTAS_COBRE.items()
 ]
 
 
@@ -511,8 +556,8 @@ fn(C, "admin/habilitar_cobre", [
     "scoreboard players set #cobre_ok topos 1",
     "execute as @e[type=minecraft:villager,tag=topos_calderero] at @s run function topos:npc/calderero/aparecer_completo",
     "title @a title {text:\"Cobre Cargado\",color:\"#E0884A\"}",
-    'title @a subtitle {text:"El Calderero ya forja la armadura",color:"gray"}',
-    msg("@a", "¡El Calderero ya forja la armadura de Cobre Cargado! Llévenle núcleos y piezas de netherita.", "gold"),
+    'title @a subtitle {text:"El Calderero ya forja armadura, espada y pico",color:"gray"}',
+    msg("@a", "¡El Calderero ya forja armadura, espada y pico de Cobre Cargado! Llévenle núcleos y la pieza de netherita.", "gold"),
     "execute as @a at @s run playsound minecraft:block.anvil.use master @s ~ ~ ~ 1 0.8",
 ])
 fn(C, "admin/deshabilitar_cobre", [
