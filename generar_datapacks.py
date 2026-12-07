@@ -15,7 +15,7 @@ import sys
 import zipfile
 
 FORMATO = 121
-VERSION = "0.1.0"
+VERSION = "0.6.5"
 
 PACKS = {}
 
@@ -66,7 +66,8 @@ def item(key, base, comps):
     ITEMS[key] = (base, comps)
 
 
-item("esquirla", "minecraft:prismarine_crystals", {
+item("esquirla", "minecraft:jigsaw", {
+    "minecraft:item_model": '"minecraft:prismarine_crystals"',
     "minecraft:item_name": txt("Esquirla de Rayo", "aqua"),
     "minecraft:lore": lore(("Cae cuando un rayo golpea un pararrayos.", "gray"),
                            ("Material de TOPOS", "dark_aqua")),
@@ -74,7 +75,8 @@ item("esquirla", "minecraft:prismarine_crystals", {
     "minecraft:enchantment_glint_override": "true",
     "minecraft:rarity": '"uncommon"',
 })
-item("nucleo", "minecraft:echo_shard", {
+item("nucleo", "minecraft:structure_block", {
+    "minecraft:item_model": '"minecraft:echo_shard"',
     "minecraft:item_name": txt("Núcleo de Cobre Cargado", "gold"),
     "minecraft:lore": lore(("Cobre oxidado y un rayo atrapado.", "gray"),
                            ("El Calderero lo cambia por armadura.", "gray"),
@@ -121,7 +123,6 @@ SETS = {
         "repara": "minecraft:copper_block",
         "bonus": "Set completo: Prisa I y +2 corazones",
         "extra": "Cada pieza: inmune a los rayos",
-        "encant": '{"topos:pararrayos":1}',
         "precio": [3, 6, 5, 3],
     },
 }
@@ -143,7 +144,6 @@ def armor_item(set_id, idx):
         "minecraft:max_damage": str(s["durabilidad"][idx]),
         "minecraft:trim": s["trim"],
         "minecraft:repairable": f'{{items:"{s["repara"]}"}}',
-        "minecraft:enchantments": s["encant"],
         "minecraft:rarity": '"epic"',
     }
     return f"minecraft:netherite_{base}", comps
@@ -176,7 +176,8 @@ def has_item(key, slot="container.*"):
 
 
 def cost(key, n):
-    """Precio de aldeano que exige el custom_data exacto."""
+    """Precio de aldeano. La base (jigsaw/structure_block) no se consigue en survival
+    y solo un op puede colocarla, así que el precio no depende de los componentes."""
     base, comps = ITEMS[key]
     return f'{{id:"{base}",count:{n},components:{{"minecraft:custom_data":{comps["minecraft:custom_data"]}}}}}'
 
@@ -215,6 +216,7 @@ fn(C, "load", [
     "scoreboard players set #160 topos 160",
     "scoreboard players set #240 topos 240",
     "scoreboard players set #400 topos 400",
+    "scoreboard players set #100 topos 100",
     "execute unless score #acto topos matches 0.. run scoreboard players set #acto topos 0",
     "execute unless score #semana topos matches 0.. run scoreboard players set #semana topos 0",
     "team add topos_npc",
@@ -247,20 +249,6 @@ fn(C, "armaduras/bonus", [
     "execute as @a[tag=!topos_set_cobre] run attribute @s minecraft:max_health modifier remove topos:set_cobre",
 ])
 
-js(C, "data/topos/enchantment/pararrayos.json", {
-    "description": {"text": "Pararrayos"},
-    "supported_items": "#minecraft:enchantable/armor",
-    "weight": 1, "max_level": 1,
-    "min_cost": {"base": 100, "per_level_above_first": 0},
-    "max_cost": {"base": 100, "per_level_above_first": 0},
-    "anvil_cost": 8,
-    "slots": ["armor"],
-    "effects": {"minecraft:damage_immunity": [{
-        "effect": {},
-        "requirements": {"type": "minecraft:damage_source_properties",
-                         "predicate": {"tags": [{"id": "minecraft:is_lightning", "expected": True}]}}}]},
-})
-
 # --- Anclas ----------------------------------------------------------------
 ANCLAS = {
     "puerta_minas": "Entrada sellada de las Minas. Jugadores con placas a 4 bloques las entregan; al abrir quita barreras a 6 bloques.",
@@ -282,6 +270,11 @@ fn(C, "admin/ancla/trampa", [
     "# Trampa de grava: puedes poner varias. Se dispara a 1,5 bloques y se rearma en 2 minutos.",
     'summon minecraft:marker ~ ~ ~ {Tags:["topos_ancla","topos_trampa"]}',
     msg("@s", "Trampa de grava colocada aquí (necesita 4 bloques de aire encima).", "green"),
+])
+fn(C, "admin/ancla/nicho", [
+    "# Nicho de la arena: ahí salen los capataces de cuadrilla en la fase III. Pon 3.",
+    'summon minecraft:marker ~ ~ ~ {Tags:["topos_ancla","topos_nicho"]}',
+    msg("@s", "Nicho colocado aquí.", "green"),
 ])
 fn(C, "admin/ancla/quitar_trampa", [
     "kill @e[type=minecraft:marker,tag=topos_trampa,sort=nearest,limit=1,distance=..5]",
@@ -415,6 +408,7 @@ AYUDA = [
     ("Poner ancla", "topos:admin/ancla/"), ("Mostrar anclas", "topos:admin/ancla/mostrar"),
     ("Abrir puerta", "topos:admin/abrir/"), ("Poner NPC", "topos:admin/npc/"),
     ("Campamento listo", "topos:admin/objetivo/campamento"), ("Tormenta", "topos:admin/tormenta"),
+    ("Día 3: habilitar armadura de Cobre Cargado", "topos:admin/habilitar_cobre"),
     ("Iniciar jefe", "topos:admin/jefe/"), ("Dar objetos", "topos:admin/dar/"),
     ("Cambiar semana", "topos:admin/semana"),
 ]
@@ -434,7 +428,7 @@ fn(C, "npc/cartografo/aparecer", [
 ])
 js(C, "data/topos/advancement/npc/cartografo.json", {
     "criteria": {"hablar": {"trigger": "minecraft:player_interacted_with_entity",
-                            "conditions": {"entity": {"nbt": "{Tags:[\"topos_cartografo\"]}"}}}},
+                            "conditions": {"entity": {"type": "minecraft:entity_properties", "entity": "this", "predicate": {"nbt": "{Tags:[\"topos_cartografo\"]}"}}}}},
     "rewards": {"function": "topos:npc/cartografo/hablar"},
 })
 fn(C, "npc/cartografo/hablar", [
@@ -470,11 +464,12 @@ dialog("acto1", "El Cartógrafo · Acto I", [
     "Bienvenidos a Topolandia. Bajo este valle hay una red de túneles antiguos, y en lo más hondo se abrió la Grieta.",
     "Cada noche la corrupción sube un poco más. Solo la Llave de Topos puede sellarla, y está rota en tres fragmentos.",
     "El primero lo guarda el Capataz Hueco, en el fondo de las Minas Olvidadas.",
-    "Antes de bajar necesitan tres cosas: levantar el Campamento, juntar 64 lingotes de hierro para reparar el ascensor de la mina y encontrar las tres placas que abren la entrada sellada.",
+    "Primero levanten el Campamento al pie de la montaña. Luego junten 64 lingotes de hierro para reparar el ascensor de la Bocamina: eso abre el Pozo de Bajada.",
+    "Allá abajo hay tres placas: una en una capilla escondida de las galerías, otra en la sala del depósito y la tercera la guarda el Fundidor, en la fosa. Llévenlas a la Puerta Sellada.",
 ])
 dialog("acto1_minas", "El Cartógrafo · Las Minas", [
-    "La entrada está abierta. Bajen juntos.",
-    "En la sala del depósito los mineros corruptos atacan en oleadas. Más abajo espera el Capataz Hueco.",
+    "La Puerta Sellada está abierta. Bajen juntos y bien equipados.",
+    "Tras ella espera el Capataz Hueco. Son muchos, y él lo sabe: cambiará de táctica tres veces.",
     "Cuidado con el techo: las vigas están podridas y la grava cae sin aviso.",
 ])
 dialog("acto1_fin", "El Cartógrafo · Fragmento de Piedra", [
@@ -482,21 +477,48 @@ dialog("acto1_fin", "El Cartógrafo · Fragmento de Piedra", [
     "Pero la corrupción ya llegó al pantano. Pronto vendrá alguien del sur que conoce el camino al Templo Ahogado.",
 ], "Hasta pronto")
 
+_TR_NUCLEO = [
+    trade('{id:"minecraft:oxidized_copper",count:4}', stack_snbt("nucleo"), cost("esquirla", 1)),
+    trade('{id:"minecraft:waxed_oxidized_copper",count:4}', stack_snbt("nucleo"), cost("esquirla", 1)),
+]
+_TR_COBRE = [
+    trade(cost("nucleo", SETS["cobre"]["precio"][i]), stack_snbt(f"cobre_{p[0]}"), f'{{id:"minecraft:netherite_{p[1]}",count:1}}')
+    for i, p in enumerate(PIEZAS)
+]
+
+
+def _calderero(trades):
+    return [
+        "kill @e[tag=topos_calderero,distance=..3]",
+        f'summon minecraft:villager ~ ~ ~ {{{NPC_BASE},CustomName:{txt("El Calderero", "#E0884A", bold=True)},'
+        'Tags:["topos_npc","topos_calderero"],'
+        'VillagerData:{type:"minecraft:plains",profession:"minecraft:armorer",level:5},'
+        "Offers:{Recipes:[" + ",".join(trades) + "]}}",
+        "team join topos_npc @e[tag=topos_calderero,distance=..1]",
+        "particle minecraft:wax_off ~ ~1 ~ 0.5 1 0.5 0 30",
+    ]
+
+
 fn(C, "npc/calderero/aparecer", [
-    "kill @e[tag=topos_calderero,distance=..3]",
-    f'summon minecraft:villager ~ ~ ~ {{{NPC_BASE},CustomName:{txt("El Calderero", "#E0884A", bold=True)},'
-    'Tags:["topos_npc","topos_calderero"],'
-    'VillagerData:{type:"minecraft:plains",profession:"minecraft:armorer",level:5},'
-    "Offers:{Recipes:[" + ",".join([
-        trade('{id:"minecraft:oxidized_copper",count:4}', stack_snbt("nucleo"), cost("esquirla", 1)),
-        trade('{id:"minecraft:waxed_oxidized_copper",count:4}', stack_snbt("nucleo"), cost("esquirla", 1)),
-    ] + [
-        trade(cost("nucleo", SETS["cobre"]["precio"][i]), stack_snbt(f"cobre_{p[0]}"),
-              f'{{id:"minecraft:netherite_{p[1]}",count:1}}')
-        for i, p in enumerate(PIEZAS)
-    ]) + "]}}",
-    "team join topos_npc @e[tag=topos_calderero,distance=..1]",
-    "particle minecraft:wax_off ~ ~1 ~ 0.5 1 0.5 0 30",
+    "# Antes del día 3 solo cambia núcleos (farmeo); la armadura de Cobre Cargado se habilita con admin/habilitar_cobre",
+    "execute if score #cobre_ok topos matches 1 run return run function topos:npc/calderero/aparecer_completo",
+    "function topos:npc/calderero/aparecer_basico",
+])
+fn(C, "npc/calderero/aparecer_basico", _calderero(_TR_NUCLEO))
+fn(C, "npc/calderero/aparecer_completo", _calderero(_TR_NUCLEO + _TR_COBRE))
+fn(C, "admin/habilitar_cobre", [
+    "# Día 3: el Calderero empieza a forjar la armadura de Cobre Cargado",
+    "scoreboard players set #cobre_ok topos 1",
+    "execute as @e[type=minecraft:villager,tag=topos_calderero] at @s run function topos:npc/calderero/aparecer_completo",
+    "title @a title {text:\"Cobre Cargado\",color:\"#E0884A\"}",
+    'title @a subtitle {text:"El Calderero ya forja la armadura",color:"gray"}',
+    msg("@a", "¡El Calderero ya forja la armadura de Cobre Cargado! Llévenle núcleos y piezas de netherita.", "gold"),
+    "execute as @a at @s run playsound minecraft:block.anvil.use master @s ~ ~ ~ 1 0.8",
+])
+fn(C, "admin/deshabilitar_cobre", [
+    "scoreboard players set #cobre_ok topos 0",
+    "execute as @e[type=minecraft:villager,tag=topos_calderero] at @s run function topos:npc/calderero/aparecer_basico",
+    msg("@s", "Armadura de Cobre Cargado deshabilitada (el Calderero solo cambia núcleos).", "green"),
 ])
 
 # --- Diario de misión (advancements) ---------------------------------------
@@ -510,10 +532,10 @@ js(C, "data/topos/advancement/diario/raiz.json", {
 DIARIO = [  # id, padre, icono, título, descripción, condición, marco
     ("s1_campamento", "raiz", "minecraft:campfire", "El Campamento", "Levanten la base común del grupo.", "#campamento topos matches 1", "task"),
     ("s1_hierro", "s1_campamento", "minecraft:iron_ingot", "Ascensor reparado", "Entreguen 64 lingotes de hierro en el ascensor de la mina.", "#hierro topos matches 64..", "task"),
-    ("s1_placas", "s1_campamento", "minecraft:heavy_weighted_pressure_plate", "Las tres placas", "Encuentren las tres placas y llévenlas a la entrada sellada.", "#placas topos matches 3..", "task"),
-    ("s1_minas", "s1_placas", "minecraft:iron_pickaxe", "Las Minas Olvidadas", "Abran la entrada de las Minas.", "#minas topos matches 1", "goal"),
-    ("s1_deposito", "s1_minas", "minecraft:chest", "La sala del depósito", "Sobrevivan a las tres oleadas de mineros corruptos.", "#oleada topos matches 4", "task"),
-    ("s1_capataz", "s1_deposito", "minecraft:netherite_pickaxe", "El Capataz Hueco", "Derroten al Capataz y recuperen el Fragmento de Piedra.", "#capataz_vencido topos matches 1", "challenge"),
+    ("s1_deposito", "s1_hierro", "minecraft:chest", "La sala del depósito", "Sobrevivan a las tres oleadas de mineros corruptos.", "#oleada topos matches 4", "task"),
+    ("s1_placas", "s1_deposito", "minecraft:heavy_weighted_pressure_plate", "Las tres placas", "Recuperen las placas de la capilla, el depósito y la fundición, y pónganlas en la Puerta Sellada.", "#placas topos matches 3..", "task"),
+    ("s1_minas", "s1_placas", "minecraft:iron_pickaxe", "La Puerta Sellada", "Abran el camino a la arena del Capataz.", "#minas topos matches 1", "goal"),
+    ("s1_capataz", "s1_minas", "minecraft:netherite_pickaxe", "El Capataz Hueco", "Derroten al Capataz y recuperen el Fragmento de Piedra.", "#capataz_vencido topos matches 1", "challenge"),
 ]
 sync = []
 for aid, padre, icono, titulo, desc, cond, marco in DIARIO:
@@ -536,7 +558,7 @@ js(S, "pack.mcmeta", {"pack": {
     "min_format": FORMATO, "max_format": FORMATO}})
 tag_fn(S, "minecraft", "load", ["topos:semana1/load"])
 tag_fn(S, "minecraft", "tick", ["topos:semana1/tick"])
-tag_fn(S, "topos", "segundo", ["topos:semana1/segundo"])
+tag_fn(S, "topos", "segundo", ["topos:semana1/segundo", "topos:minas/segundo"])
 tag_fn(S, "topos", "diagnostico", ["topos:semana1/diagnostico"])
 js(S, "data/topos/tags/block/pararrayos.json", {"values": [
     {"id": f"minecraft:{p}lightning_rod", "required": False} for p in (
@@ -556,6 +578,12 @@ fn(S, "semana1/load", [
     "bossbar set topos:capataz color yellow",
     "bossbar set topos:capataz style notched_10",
     "bossbar set topos:capataz visible false",
+    'bossbar add topos:fundidor {text:"El Fundidor",color:"gold"}',
+    "bossbar set topos:fundidor color red",
+    "bossbar set topos:fundidor max 400",
+    "bossbar set topos:fundidor visible false",
+    "execute unless score #capilla topos matches 0.. run scoreboard players set #capilla topos 0",
+    "execute unless score #fundidor topos matches 0.. run scoreboard players set #fundidor topos 0",
     f'tellraw @a[gamemode=creative] [{PREFIX},{txt(f"topos_semana1 v{VERSION} cargado.", "gray")}]',
 ])
 fn(S, "semana1/diagnostico", [
@@ -575,9 +603,13 @@ fn(S, "semana1/segundo", [
     "as @a[distance=..4,gamemode=!spectator] run function topos:semana1/placas/entregar",
     "execute if score #hierro topos matches ..63 at @e[type=minecraft:marker,tag=topos_a_ascensor,limit=1] "
     "as @a[distance=..1.5,gamemode=!spectator] run function topos:semana1/hierro/depositar",
-    "execute if score #oleada topos matches 0 if score #minas topos matches 1 at @e[type=minecraft:marker,tag=topos_a_oleada,limit=1] "
+    "execute if score #oleada topos matches 0 if score #hierro topos matches 64.. at @e[type=minecraft:marker,tag=topos_a_oleada,limit=1] "
     "if entity @a[distance=..8,gamemode=!spectator,gamemode=!creative] run function topos:semana1/oleada/iniciar",
     "execute if score #oleada topos matches 1..3 run function topos:semana1/oleada/revisar",
+    "# Arena: con la Puerta Sellada abierta, el Capataz despierta cuando alguien entra al centro",
+    "execute if score #minas topos matches 1 if score #capataz topos matches 0 unless score #capataz_vencido topos matches 1 "
+    "at @e[type=minecraft:marker,tag=topos_a_arena_capataz,limit=1] if entity @a[distance=..14,gamemode=!spectator,gamemode=!creative] "
+    "run function topos:semana1/capataz/despertar",
     "# Limpieza: un Capataz o sus esbirros fuera de combate (p. ej. tras reiniciar) desaparecen",
     "execute if score #capataz topos matches 0 run kill @e[tag=topos_capataz]",
     "execute if score #capataz topos matches 0 run kill @e[tag=topos_cap_esbirro]",
@@ -585,8 +617,14 @@ fn(S, "semana1/segundo", [
 
 # --- Esquirlas de Rayo ---------------------------------------------------------
 ITEM_SEGURO = "Invulnerable:1b,PickupDelay:10"
+fn(S, "semana1/rayo_proteger", [
+    "effect give @s minecraft:resistance 1 4 true",
+    "effect give @s minecraft:fire_resistance 10 0 true",
+])
 fn(S, "semana1/rayo", [
     "tag @s add topos_rayo",
+    "# Cobre Cargado: cualquier pieza protege del rayo (resistencia total 1 s y sin fuego)",
+    'execute as @a[distance=..6] if items entity @s armor.* *[minecraft:custom_data~{topos_set:"cobre"}] run function topos:semana1/rayo_proteger',
     "execute unless block ~ ~-1 ~ #topos:pararrayos unless block ~ ~ ~ #topos:pararrayos run return 0",
     "execute store result score #r topos run random value 2..3",
     summon_item("esquirla", 1, "~ ~0.5 ~", ITEM_SEGURO),
@@ -641,17 +679,20 @@ fn(S, "semana1/trampa/revisar", [
     "execute if entity @s[tag=topos_disparada] run return run function topos:semana1/trampa/recargar",
     "execute if entity @a[distance=..1.5,gamemode=!spectator,gamemode=!creative] run function topos:semana1/trampa/disparar",
 ])
-grava = 'summon minecraft:falling_block {pos} {{BlockState:{{Name:"minecraft:gravel"}},Time:1,DropItem:1b,HurtEntities:1b,FallHurtAmount:2.0f,FallHurtMax:8}}'
+grava = 'summon minecraft:falling_block {pos} {{BlockState:"minecraft:gravel",Time:1,DropItem:1b,HurtEntities:1b,FallHurtAmount:2.0f,FallHurtMax:8}}'
 fn(S, "semana1/trampa/disparar", [
     "tag @s add topos_disparada",
     "scoreboard players set @s topos_t 120",
     "playsound minecraft:block.gravel.break hostile @a ~ ~ ~ 2 0.5",
     "playsound minecraft:entity.zombie.break_wooden_door hostile @a ~ ~ ~ 1 0.6",
-    "particle minecraft:falling_dust{block_state:{Name:\"minecraft:gravel\"}} ~ ~4 ~ 1 0.2 1 0 40",
+    "particle minecraft:falling_dust{block_state:\"minecraft:gravel\"} ~ ~4 ~ 1 0.2 1 0 40",
     'title @a[distance=..6] actionbar {text:"¡El techo se derrumba!",color:"red"}',
 ] + [grava.format(pos=f"~{dx} ~4 ~{dz}") for dx in (-1, "", 1) for dz in (-1, "", 1)])
 fn(S, "semana1/trampa/recargar", [
     "scoreboard players remove @s topos_t 1",
+    "# La grava que cayó se retira a los 6 s (para no bloquear el paso)",
+    "execute if score @s topos_t matches 114 run fill ~-2 ~ ~-2 ~2 ~3 ~2 minecraft:air replace minecraft:gravel",
+    "execute if score @s topos_t matches 114 run particle minecraft:falling_dust{block_state:\"minecraft:gravel\"} ~ ~1 ~ 1 0.5 1 0 30",
     "execute if score @s topos_t matches ..0 run tag @s remove topos_disparada",
 ])
 
@@ -663,7 +704,7 @@ for i in (1, 2, 3):
         f'clear @s *[minecraft:custom_data~{{topos:"placa_{i}"}}] 1',
         f"scoreboard players set #placa{i} topos 1",
         "scoreboard players add #placas topos 1",
-        f'tellraw @a [{PREFIX},{{selector:"@s",color:"aqua"}},{{text:" colocó una placa en la entrada sellada (",color:"yellow"}},'
+        f'tellraw @a [{PREFIX},{{selector:"@s",color:"aqua"}},{{text:" colocó una placa en la Puerta Sellada (",color:"yellow"}},'
         f'{{score:{{name:"#placas",objective:"topos"}},color:"yellow"}},{{text:"/3).",color:"yellow"}}]',
         "playsound minecraft:block.end_portal_frame.fill master @a ~ ~ ~ 1 0.8",
         "execute if score #placas topos matches 3.. run function topos:semana1/placas/abrir_minas",
@@ -671,9 +712,10 @@ for i in (1, 2, 3):
 fn(S, "semana1/placas/entregar", pl)
 fn(S, "semana1/placas/abrir_minas", [
     "scoreboard players set #minas topos 1",
-    "execute at @e[type=minecraft:marker,tag=topos_a_puerta_minas,limit=1] run function topos:abrir",
+    "execute if entity @e[type=minecraft:marker,tag=topos_minas_origen] run function topos:minas/puerta/sellada/abrir",
+    "execute unless entity @e[type=minecraft:marker,tag=topos_minas_origen] at @e[type=minecraft:marker,tag=topos_a_puerta_minas,limit=1] run function topos:abrir",
     'title @a title {text:"Las Minas Olvidadas",color:"gold"}',
-    'title @a subtitle {text:"La entrada sellada se abrió",color:"gray"}',
+    'title @a subtitle {text:"La Puerta Sellada se abrió. El Capataz espera.",color:"gray"}',
     "execute as @a at @s run playsound minecraft:block.end_portal.spawn master @s ~ ~ ~ 0.6 1",
 ])
 
@@ -695,8 +737,9 @@ fn(S, "semana1/hierro/depositar", [
 ])
 fn(S, "semana1/hierro/quitar", ["$clear @s minecraft:iron_ingot $(n)"])
 fn(S, "semana1/hierro/completo", [
-    "execute at @e[type=minecraft:marker,tag=topos_a_ascensor,limit=1] run function topos:abrir",
-    msg("@a", "¡El ascensor de la mina está reparado!", "gold"),
+    "execute if entity @e[type=minecraft:marker,tag=topos_minas_origen] run function topos:minas/puerta/pozo/abrir",
+    "execute unless entity @e[type=minecraft:marker,tag=topos_minas_origen] at @e[type=minecraft:marker,tag=topos_a_ascensor,limit=1] run function topos:abrir",
+    msg("@a", "¡El ascensor de la mina está reparado! El Pozo de Bajada quedó abierto.", "gold"),
 ])
 
 # --- Oleadas de la sala del depósito ---------------------------------------------
@@ -746,11 +789,11 @@ fn(S, "semana1/oleada/reiniciar", [
     msg("@a", "Nadie quedó en la sala del depósito. Las oleadas se reiniciaron.", "red"),
 ])
 fn(S, "semana1/oleada/completar", [
-    "execute at @e[type=minecraft:marker,tag=topos_a_deposito,limit=1] run function topos:abrir",
+    "execute at @e[type=minecraft:marker,tag=topos_a_oleada,limit=1] run " + summon_item("placa_2", 1, "~ ~1 ~", "Invulnerable:1b"),
     "execute at @e[type=minecraft:marker,tag=topos_a_oleada,limit=1] run " + summon_item("esquirla", 3, "~ ~1 ~", "Invulnerable:1b"),
     "execute at @e[type=minecraft:marker,tag=topos_a_oleada,limit=1] run summon minecraft:item ~ ~1 ~ {Item:{id:\"minecraft:iron_block\",count:4},Invulnerable:1b}",
     'title @a[distance=..60] title {text:"Depósito despejado",color:"gold"}',
-    msg("@a", "La sala del depósito está despejada. El camino al Capataz quedó abierto.", "gold"),
+    msg("@a", "La sala del depósito está despejada: ahí quedó la Placa del Río. Quien la recoja abrirá el paso a las Vías.", "gold"),
 ])
 fn(S, "admin/oleadas_reiniciar", [
     "kill @e[tag=topos_oleada_mob]",
@@ -758,9 +801,42 @@ fn(S, "admin/oleadas_reiniciar", [
     msg("@s", "Oleadas reiniciadas.", "green"),
 ])
 
-# --- El Capataz Hueco ----------------------------------------------------------------
+# --- El Capataz Hueco (v2: esqueleto, 4 fases, vida virtual) ---------------------------
+# El jefe es un esqueleto con 1024 de vida real. Cada tick se mide el daño recibido,
+# se resta de una "vida virtual" (#cap_vida) y se le devuelve la vida a 1024. Así la vida
+# total no tiene el tope de 1024 de vanilla y escala con el número de jugadores.
 ARENA = "@e[type=minecraft:marker,tag=topos_a_arena_capataz,limit=1]"
-JEFE = "@e[type=minecraft:zombie,tag=topos_capataz,limit=1]"
+JEFE = "@e[type=minecraft:skeleton,tag=topos_capataz,limit=1]"
+JUG = "@a[distance=..30,gamemode=!spectator,gamemode=!creative]"
+VIDA_POR_JUGADOR = 500
+VIDA_MINIMA = 2000
+
+# Tiempos de recarga por fase (ticks): fase -> valor
+CD = {
+    "golpe": {1: 160, 2: 140, 3: 120, 4: 90},
+    "embestida": {1: 300, 2: 260, 3: 220, 4: 160},
+    "mineros": {1: 400, 2: 360, 3: 320, 4: 300},
+    "derrumbe": {2: 240, 3: 200, 4: 160},
+    "grito": {3: 500, 4: 400},
+    "castigo": {3: 200, 4: 160},
+}
+DANO = {
+    "golpe": {1: 20, 2: 24, 3: 28, 4: 34},
+    "embestida": {1: 22, 2: 26, 3: 30, 4: 36},
+    "derrumbe": {2: 16, 3: 18, 4: 22},
+}
+
+
+def reset_cd(nombre):
+    return [f"execute if score #cap_fase topos matches {f} run scoreboard players set #cd_{nombre} topos {v}"
+            for f, v in CD[nombre].items()]
+
+
+def dano_fase(nombre):
+    return [f"execute if score #cap_fase topos matches {f} run scoreboard players set #dmg topos {v}"
+            for f, v in DANO[nombre].items()]
+
+
 fn(S, "admin/jefe/capataz", [
     "execute if score #capataz topos matches 1 run return run " + msg("@s", "El Capataz ya está en combate.", "red"),
     f"execute unless entity {ARENA} run return run " + msg("@s", "Falta el ancla arena_capataz (o está lejos).", "red"),
@@ -770,137 +846,304 @@ fn(S, "admin/jefe/capataz_cancelar", [
     "function topos:semana1/capataz/reiniciar",
     msg("@s", "Combate del Capataz cancelado.", "green"),
 ])
+fn(S, "semana1/capataz/despertar", [
+    f'tellraw @a [{PREFIX},{{selector:"@p[distance=..14,gamemode=!spectator,gamemode=!creative]",color:"aqua"}},{{text:" pisó la arena y despertó al Capataz Hueco.",color:"red"}}]',
+    "function topos:semana1/capataz/iniciar",
+])
 fn(S, "semana1/capataz/iniciar", [
     "kill @e[tag=topos_capataz]",
-    "execute store result score #jug topos if entity @a[distance=..25,gamemode=!spectator]",
-    "scoreboard players operation #vida topos = #jug topos",
-    "scoreboard players operation #vida topos *= #64 topos",
-    "execute if score #vida topos matches ..255 run scoreboard players set #vida topos 256",
-    "execute if score #vida topos matches 1025.. run scoreboard players set #vida topos 1024",
-    "execute store result storage topos:tmp vida int 1 run scoreboard players get #vida topos",
-    "function topos:semana1/capataz/invocar with storage topos:tmp",
+    "kill @e[tag=topos_cap_esbirro]",
+    "execute store result score #jug topos if entity @a[distance=..30,gamemode=!spectator]",
+    "scoreboard players operation #cap_vida topos = #jug topos",
+    f"scoreboard players set #k topos {VIDA_POR_JUGADOR}",
+    "scoreboard players operation #cap_vida topos *= #k topos",
+    f"execute if score #cap_vida topos matches ..{VIDA_MINIMA - 1} run scoreboard players set #cap_vida topos {VIDA_MINIMA}",
+    "scoreboard players operation #cap_vmax topos = #cap_vida topos",
+    "# Vida de cada capataz de cuadrilla: 60 + 15 por jugador",
+    "scoreboard players operation #cuad_vida topos = #jug topos",
+    "scoreboard players set #k topos 15",
+    "scoreboard players operation #cuad_vida topos *= #k topos",
+    "scoreboard players add #cuad_vida topos 60",
+    "function topos:semana1/capataz/invocar",
+    "scoreboard players set #cd_arqueros topos 100",
     "scoreboard players set #capataz topos 1",
-    "scoreboard players set #cap_t topos 0",
     "scoreboard players set #cap_fase topos 1",
+    "scoreboard players set #cap_escudo topos 0",
     "scoreboard players set #cap_vacio topos 0",
-    "bossbar set topos:capataz value 1024",
+    "scoreboard players set #golpe_w topos 0",
+    "scoreboard players set #cd_golpe topos 100",
+    "scoreboard players set #cd_embestida topos 240",
+    "scoreboard players set #cd_mineros topos 300",
+    "scoreboard players set #cd_derrumbe topos 240",
+    "scoreboard players set #cd_grito topos 500",
+    "scoreboard players set #cd_castigo topos 200",
+    "scoreboard players set #cd_aura topos 40",
+    "execute store result bossbar topos:capataz max run scoreboard players get #cap_vmax topos",
+    "execute store result bossbar topos:capataz value run scoreboard players get #cap_vida topos",
+    'bossbar set topos:capataz name {text:"El Capataz Hueco · Fase I",color:"gold",bold:true}',
+    "bossbar set topos:capataz color yellow",
     "bossbar set topos:capataz players @a[distance=..40]",
     "bossbar set topos:capataz visible true",
-    'title @a[distance=..40] times 10 60 20',
+    "title @a[distance=..40] times 10 70 20",
     'title @a[distance=..40] title {text:"El Capataz Hueco",color:"gold",bold:true}',
     'title @a[distance=..40] subtitle {text:"Nadie sale de mi mina",color:"gray",italic:true}',
-    "playsound minecraft:entity.wither.spawn hostile @a[distance=..40] ~ ~ ~ 0.7 0.7",
-    "particle minecraft:large_smoke ~ ~1 ~ 1 2 1 0.05 150 force",
+    "playsound minecraft:entity.wither.spawn hostile @a[distance=..40] ~ ~ ~ 0.8 0.7",
+    "particle minecraft:large_smoke ~ ~1 ~ 1 2 1 0.05 200 force",
 ])
 fn(S, "semana1/capataz/invocar", [
-    '$summon minecraft:zombie ~ ~ ~ {CustomName:' + txt("El Capataz Hueco", "gold", bold=True)
-    + ',CustomNameVisible:1b,PersistenceRequired:1b,CanPickUpLoot:0b,IsBaby:0b,'
-    'Tags:["topos_visto","topos_jefe","topos_capataz"],'
-    'equipment:{mainhand:{id:"minecraft:netherite_pickaxe",count:1},'
-    'head:{id:"minecraft:golden_helmet",count:1,components:{"minecraft:unbreakable":{}}}},'
+    'summon minecraft:skeleton ~ ~ ~ {CustomName:' + txt("El Capataz Hueco", "gold", bold=True)
+    + ',CustomNameVisible:1b,PersistenceRequired:1b,CanPickUpLoot:0b,DeathLootTable:"minecraft:empty",'
+    'Tags:["topos_jefe","topos_capataz"],'
+    'equipment:{mainhand:{id:"minecraft:netherite_pickaxe",count:1,components:{"minecraft:enchantments":{"minecraft:sharpness":3}}},'
+    'head:{id:"minecraft:chainmail_helmet",count:1}},'
     "drop_chances:{mainhand:0.0f,head:0.0f},"
-    "attributes:[{id:\"minecraft:max_health\",base:$(vida)},{id:\"minecraft:scale\",base:1.8},"
-    "{id:\"minecraft:knockback_resistance\",base:1.0},{id:\"minecraft:attack_damage\",base:10},"
-    "{id:\"minecraft:armor\",base:8},{id:\"minecraft:movement_speed\",base:0.25},"
-    "{id:\"minecraft:follow_range\",base:48},{id:\"minecraft:spawn_reinforcements\",base:0}],"
-    "Health:$(vida)f}",
-    "$bossbar set topos:capataz max $(vida)",
+    'attributes:[{id:"minecraft:max_health",base:1024},{id:"minecraft:scale",base:2.2},'
+    '{id:"minecraft:knockback_resistance",base:1.0},{id:"minecraft:attack_damage",base:16},'
+    '{id:"minecraft:armor",base:20},{id:"minecraft:armor_toughness",base:8},'
+    '{id:"minecraft:movement_speed",base:0.28},{id:"minecraft:follow_range",base:48},'
+    '{id:"minecraft:step_height",base:1.5}],Health:1024f}',
 ])
 fn(S, "semana1/capataz/tick", [
-    "scoreboard players add #cap_t topos 1",
     "scoreboard players set #cerca topos 0",
     f"execute at {ARENA} if entity @a[distance=..30,gamemode=!spectator] run scoreboard players set #cerca topos 1",
     "execute if score #cerca topos matches 0 run return run function topos:semana1/capataz/sin_jugadores",
     "scoreboard players set #cap_vacio topos 0",
-    f"execute unless entity {JEFE} run return run function topos:semana1/capataz/victoria",
+    "# Si el jefe desapareció sin morir (p. ej. /kill o vacío), vuelve al centro con la vida que tenía",
+    f"execute unless entity {JEFE} at {ARENA} run function topos:semana1/capataz/invocar",
+    f"execute as {JEFE} run function topos:semana1/capataz/vida",
+    "execute if score #cap_vida topos matches ..0 run return run function topos:semana1/capataz/victoria",
+    "scoreboard players add #cap_t topos 1",
     "scoreboard players operation #m topos = #cap_t topos",
     "scoreboard players operation #m topos %= #4 topos",
     "execute if score #m topos matches 0 run function topos:semana1/capataz/cada4",
     f"execute as {JEFE} at @s run function topos:semana1/capataz/habilidades",
     "execute as @e[type=minecraft:marker,tag=topos_derrumbe] at @s run function topos:semana1/capataz/derrumbe_tick",
+    "execute as @e[type=minecraft:marker,tag=topos_embestida] at @s run function topos:semana1/capataz/embestida_tick",
+])
+fn(S, "semana1/capataz/vida", [
+    "execute store result score #hp topos run data get entity @s Health",
+    "scoreboard players set #d topos 1024",
+    "scoreboard players operation #d topos -= #hp topos",
+    "execute if score #cap_escudo topos matches 1 run scoreboard players set #d topos 0",
+    "scoreboard players operation #cap_vida topos -= #d topos",
+    "execute if score #d topos matches 1.. run data modify entity @s Health set value 1024f",
 ])
 fn(S, "semana1/capataz/cada4", [
-    f"execute store result bossbar topos:capataz value run data get entity {JEFE} Health",
+    "execute store result bossbar topos:capataz value run scoreboard players get #cap_vida topos",
     f"execute at {ARENA} run bossbar set topos:capataz players @a[distance=..40]",
     f"execute as {JEFE} at @s unless entity @e[type=minecraft:marker,tag=topos_a_arena_capataz,distance=..22] run tp @s {ARENA}",
-    "execute unless score #cap_fase topos matches 1 run return 0",
-    f"execute store result score #hp topos run data get entity {JEFE} Health",
-    "scoreboard players operation #hp topos *= #2 topos",
-    "execute if score #hp topos <= #vida topos run function topos:semana1/capataz/fase2",
+    "scoreboard players operation #pct topos = #cap_vida topos",
+    "scoreboard players operation #pct topos *= #100 topos",
+    "scoreboard players operation #pct topos /= #cap_vmax topos",
+    "execute if score #cap_fase topos matches 1 if score #pct topos matches ..75 run return run function topos:semana1/capataz/fase2",
+    "execute if score #cap_fase topos matches 2 if score #pct topos matches ..50 run return run function topos:semana1/capataz/fase3",
+    "execute if score #cap_escudo topos matches 1 unless entity @e[tag=topos_cuadrillero] run return run function topos:semana1/capataz/romper_escudo",
+    "execute if score #cap_fase topos matches 3 if score #cap_escudo topos matches 2 if score #pct topos matches ..25 run function topos:semana1/capataz/fase4",
 ])
 fn(S, "semana1/capataz/fase2", [
     "scoreboard players set #cap_fase topos 2",
     f"attribute {JEFE} minecraft:movement_speed base set 0.3",
-    f"attribute {JEFE} minecraft:attack_damage base set 13",
-    f"attribute {JEFE} minecraft:scale base set 2.1",
-    "bossbar set topos:capataz color red",
-    f'execute at {ARENA} run title @a[distance=..40] title {{text:"",color:"red"}}',
-    f'execute at {ARENA} run title @a[distance=..40] subtitle {{text:"¡El techo de la mina cede!",color:"red"}}',
+    f"attribute {JEFE} minecraft:attack_damage base set 12",
+    'bossbar set topos:capataz name {text:"El Capataz Hueco · Fase II",color:"gold",bold:true}',
+    "bossbar set topos:capataz color pink",
+    "scoreboard players set #cd_derrumbe topos 60",
+    f'execute at {ARENA} run title @a[distance=..40] title {{text:"Fase II",color:"red"}}',
+    f'execute at {ARENA} run title @a[distance=..40] subtitle {{text:"¡Mi mina se viene abajo!",color:"red"}}',
     f"execute at {JEFE} run particle minecraft:explosion_emitter ~ ~1 ~ 0 0 0 0 1 force",
     f"execute at {JEFE} run playsound minecraft:entity.ravager.roar hostile @a[distance=..40] ~ ~ ~ 1 0.6",
+    f"execute at {JEFE} positioned ~4 ~ ~ run function topos:semana1/centinela",
+    f"execute at {JEFE} positioned ~-4 ~ ~ run function topos:semana1/centinela",
+    "tag @e[tag=topos_nuevo] add topos_cap_esbirro",
+    "tag @e[tag=topos_nuevo] remove topos_nuevo",
+])
+fn(S, "semana1/capataz/fase3", [
+    "scoreboard players set #cap_fase topos 3",
+    "scoreboard players set #cap_escudo topos 1",
+    f"data merge entity {JEFE} {{Glowing:1b}}",
+    'bossbar set topos:capataz name [{text:"Escudo del Capataz",color:"light_purple",bold:true},{text:" · derroten a los capataces de cuadrilla",color:"gray"}]',
+    "bossbar set topos:capataz color purple",
+    "execute store result storage topos:tmp vida int 1 run scoreboard players get #cuad_vida topos",
+    "execute if entity @e[type=minecraft:marker,tag=topos_nicho] as @e[type=minecraft:marker,tag=topos_nicho,limit=3,sort=random] at @s run function topos:semana1/capataz/cuadrillero with storage topos:tmp",
+    f"execute unless entity @e[type=minecraft:marker,tag=topos_nicho] at {JEFE} positioned ~8 ~ ~ run function topos:semana1/capataz/cuadrillero with storage topos:tmp",
+    f"execute unless entity @e[type=minecraft:marker,tag=topos_nicho] at {JEFE} positioned ~-8 ~ ~ run function topos:semana1/capataz/cuadrillero with storage topos:tmp",
+    f"execute unless entity @e[type=minecraft:marker,tag=topos_nicho] at {JEFE} positioned ~ ~ ~8 run function topos:semana1/capataz/cuadrillero with storage topos:tmp",
+    "scoreboard players set #cd_grito topos 200",
+    "scoreboard players set #cd_castigo topos 200",
+    f'execute at {ARENA} run title @a[distance=..40] title {{text:"Fase III",color:"light_purple"}}',
+    f'execute at {ARENA} run title @a[distance=..40] subtitle {{text:"El Capataz se protege: maten a su cuadrilla",color:"light_purple"}}',
+    f"execute at {JEFE} run playsound minecraft:block.beacon.activate hostile @a[distance=..40] ~ ~ ~ 1 0.5",
+])
+fn(S, "semana1/capataz/cuadrillero", [
+    '$summon minecraft:skeleton ~ ~ ~ {CustomName:' + txt("Capataz de Cuadrilla", "dark_purple")
+    + ',CustomNameVisible:1b,PersistenceRequired:1b,CanPickUpLoot:0b,Glowing:1b,'
+    'Tags:["topos_cuadrillero","topos_cap_esbirro"],'
+    'equipment:{mainhand:{id:"minecraft:iron_axe",count:1},chest:{id:"minecraft:iron_chestplate",count:1}},'
+    "drop_chances:{mainhand:0.0f,chest:0.0f},"
+    'attributes:[{id:"minecraft:max_health",base:$(vida)},{id:"minecraft:scale",base:1.3},'
+    '{id:"minecraft:attack_damage",base:8},{id:"minecraft:armor",base:10},{id:"minecraft:follow_range",base:40}],'
+    "Health:$(vida)f}",
+    "particle minecraft:witch ~ ~1 ~ 0.5 1 0.5 0 40 force",
+])
+fn(S, "semana1/capataz/romper_escudo", [
+    "scoreboard players set #cap_escudo topos 2",
+    f"data merge entity {JEFE} {{Glowing:0b}}",
+    'bossbar set topos:capataz name {text:"El Capataz Hueco · Fase III",color:"gold",bold:true}',
+    "bossbar set topos:capataz color red",
+    f'execute at {ARENA} run title @a[distance=..40] title {{text:"¡El escudo cayó!",color:"gold"}}',
+    f'execute at {ARENA} run title @a[distance=..40] subtitle {{text:""}}',
+    f"execute at {JEFE} run playsound minecraft:block.beacon.deactivate hostile @a[distance=..40] ~ ~ ~ 1 0.6",
+    f"execute at {JEFE} run particle minecraft:totem_of_undying ~ ~2 ~ 1 1 1 0.3 80 force",
+])
+fn(S, "semana1/capataz/fase4", [
+    "scoreboard players set #cap_fase topos 4",
+    f"attribute {JEFE} minecraft:movement_speed base set 0.34",
+    f"attribute {JEFE} minecraft:attack_damage base set 16",
+    f"attribute {JEFE} minecraft:scale base set 2.3",
+    'bossbar set topos:capataz name {text:"El Capataz Hueco · FURIA",color:"dark_red",bold:true}',
+    "bossbar set topos:capataz color red",
+    "bossbar set topos:capataz style notched_20",
+    f'execute at {ARENA} run title @a[distance=..40] title {{text:"FURIA",color:"dark_red",bold:true}}',
+    f'execute at {ARENA} run title @a[distance=..40] subtitle {{text:"El Capataz no se rinde",color:"red"}}',
+    f"execute at {JEFE} run particle minecraft:explosion_emitter ~ ~1 ~ 0 0 0 0 2 force",
+    f"execute at {JEFE} run playsound minecraft:entity.wither.ambient hostile @a[distance=..40] ~ ~ ~ 1 0.5",
 ])
 fn(S, "semana1/capataz/habilidades", [
-    "# Golpe de pico en área: se queda quieto 1,5 s (aviso) y golpea a 5 bloques. Cada 8 s.",
-    "scoreboard players operation #m topos = #cap_t topos",
-    "scoreboard players operation #m topos %= #160 topos",
-    "execute if score #m topos matches 100 run function topos:semana1/capataz/aviso_golpe",
-    "execute if score #m topos matches 100..129 run particle minecraft:dust{color:[1.0,0.45,0.0],scale:1.5} ~ ~0.2 ~ 2.5 0 2.5 0 14 force",
-    "execute if score #m topos matches 130 run function topos:semana1/capataz/golpe",
-    "# Invoca mineros cada 20 s",
-    "scoreboard players operation #m topos = #cap_t topos",
-    "scoreboard players operation #m topos %= #400 topos",
-    "execute if score #m topos matches 200 run function topos:semana1/capataz/invocar_mineros",
-    "# Fase 2: derrumbes sobre jugadores cada 12 s",
-    "execute unless score #cap_fase topos matches 2 run return 0",
-    "scoreboard players operation #m topos = #cap_t topos",
-    "scoreboard players operation #m topos %= #240 topos",
-    "execute if score #m topos matches 60 run function topos:semana1/capataz/derrumbe",
+    "# Recargas",
+    "scoreboard players remove #cd_golpe topos 1",
+    "scoreboard players remove #cd_embestida topos 1",
+    "scoreboard players remove #cd_mineros topos 1",
+    "execute if score #cap_fase topos matches 2.. run scoreboard players remove #cd_derrumbe topos 1",
+    "execute if score #cap_fase topos matches 3.. run scoreboard players remove #cd_grito topos 1",
+    "execute if score #cap_fase topos matches 3.. run scoreboard players remove #cd_castigo topos 1",
+    "execute if score #cap_fase topos matches 4 run scoreboard players remove #cd_aura topos 1",
+    "# Golpe sísmico: se queda quieto (aviso) y golpea a 5 bloques",
+    "execute if score #golpe_w topos matches 1.. run function topos:semana1/capataz/golpe_carga",
+    "execute if score #cd_golpe topos matches ..0 run function topos:semana1/capataz/aviso_golpe",
+    "execute if score #cd_embestida topos matches ..0 run function topos:semana1/capataz/embestida",
+    "execute if score #cd_mineros topos matches ..0 run function topos:semana1/capataz/invocar_mineros",
+    "execute if score #cd_derrumbe topos matches ..0 run function topos:semana1/capataz/derrumbe",
+    "execute if score #cd_grito topos matches ..0 run function topos:semana1/capataz/grito",
+    "execute if score #cd_castigo topos matches ..0 run function topos:semana1/capataz/castigo",
+    "execute if score #cd_aura topos matches ..0 run function topos:semana1/capataz/aura",
+    "# Arqueros de los balcones: reaparecen en sus puestos cada 20 s",
+    "scoreboard players remove #cd_arqueros topos 1",
+    "execute if score #cd_arqueros topos matches ..0 run function topos:semana1/capataz/arqueros",
 ])
-fn(S, "semana1/capataz/aviso_golpe", [
+fn(S, "semana1/capataz/arqueros", [
+    "scoreboard players set #cd_arqueros topos 400",
+    "execute as @e[type=minecraft:marker,tag=topos_arquero] at @s unless entity @e[type=minecraft:skeleton,tag=topos_arquero_mob,distance=..3] run function topos:semana1/capataz/arquero",
+])
+fn(S, "semana1/capataz/arquero", [
+    'summon minecraft:skeleton ~ ~ ~ {Tags:["topos_visto","topos_cap_esbirro","topos_arquero_mob"],PersistenceRequired:1b,'
+    f'CustomName:{txt("Arquero de la Cuadrilla", "gray")},DeathLootTable:"minecraft:empty",'
+    'equipment:{mainhand:{id:"minecraft:bow",count:1,components:{"minecraft:enchantments":{"minecraft:power":2}}},head:{id:"minecraft:leather_helmet",count:1}},'
+    "drop_chances:{mainhand:0.0f,head:0.0f},"
+    'attributes:[{id:"minecraft:max_health",base:24},{id:"minecraft:movement_speed",base:0.0},{id:"minecraft:follow_range",base:40},'
+    '{id:"minecraft:knockback_resistance",base:1.0}],Health:24f}',
+    "particle minecraft:large_smoke ~ ~1 ~ 0.3 0.6 0.3 0.01 12",
+])
+fn(S, "semana1/capataz/aviso_golpe", reset_cd("golpe") + [
+    "scoreboard players set #golpe_w topos 30",
+    "execute if score #cap_fase topos matches 4 run scoreboard players set #golpe_w topos 20",
     "effect give @s minecraft:slowness 2 9 true",
     "playsound minecraft:block.anvil.place hostile @a[distance=..30] ~ ~ ~ 1 0.5",
     'title @a[distance=..8] actionbar {text:"¡El Capataz levanta el pico! Aléjate",color:"gold"}',
 ])
-fn(S, "semana1/capataz/golpe", [
-    "scoreboard players set #dmg topos 10",
-    "execute if score #cap_fase topos matches 2 run scoreboard players set #dmg topos 14",
+fn(S, "semana1/capataz/golpe_carga", [
+    "scoreboard players remove #golpe_w topos 1",
+    "particle minecraft:dust{color:[1.0,0.45,0.0],scale:1.5} ~ ~0.2 ~ 2.5 0 2.5 0 16 force",
+    "execute if score #golpe_w topos matches 0 run function topos:semana1/capataz/golpe",
+])
+fn(S, "semana1/capataz/golpe", dano_fase("golpe") + [
     "execute store result storage topos:tmp dmg int 1 run scoreboard players get #dmg topos",
     "execute as @a[distance=..5,gamemode=!spectator,gamemode=!creative] run function topos:semana1/capataz/danar with storage topos:tmp",
     "particle minecraft:explosion ~ ~0.5 ~ 2 0.2 2 0 12 force",
-    "particle minecraft:block{block_state:{Name:\"minecraft:stone\"}} ~ ~0.2 ~ 2.5 0.1 2.5 0 120 force",
+    'particle minecraft:block{block_state:"minecraft:deepslate"} ~ ~0.2 ~ 2.5 0.1 2.5 0 150 force',
     "playsound minecraft:entity.generic.explode hostile @a[distance=..30] ~ ~ ~ 1 0.7",
 ])
 fn(S, "semana1/capataz/danar", [
     f"$damage @s $(dmg) minecraft:mob_attack by {JEFE}",
     "effect give @s minecraft:slowness 2 1",
 ])
-fn(S, "semana1/capataz/invocar_mineros", [
+fn(S, "semana1/capataz/embestida", reset_cd("embestida") + [
+    f'execute as {JUG.replace("..30", "6..25")} at @s run summon minecraft:marker ~ ~ ~ {{Tags:["topos_embestida"]}}'.replace("gamemode=!creative]", "gamemode=!creative,sort=random,limit=1]"),
+    "execute unless entity @e[type=minecraft:marker,tag=topos_embestida] run return 0",
+    "playsound minecraft:entity.ravager.step hostile @a[distance=..30] ~ ~ ~ 1 0.5",
+    'title @a[distance=..30] actionbar {text:"¡El Capataz va a embestir! Sal del círculo rojo",color:"red"}',
+])
+fn(S, "semana1/capataz/embestida_tick", [
+    "scoreboard players add @s topos_t 1",
+    "execute if score @s topos_t matches ..24 run particle minecraft:dust{color:[0.9,0.0,0.0],scale:2.0} ~ ~0.1 ~ 1.5 0 1.5 0 10 force",
+    f"execute if score @s topos_t matches ..24 at {JEFE} facing entity @s feet run particle minecraft:crit ^ ^1 ^2 0.2 0.2 0.2 0 5 force",
+    "execute if score @s topos_t matches 25.. run function topos:semana1/capataz/embestida_golpe",
+])
+fn(S, "semana1/capataz/embestida_golpe", dano_fase("embestida") + [
+    f"tp {JEFE} @s",
+    "execute store result storage topos:tmp dmg int 1 run scoreboard players get #dmg topos",
+    "execute as @a[distance=..3,gamemode=!spectator,gamemode=!creative] run function topos:semana1/capataz/danar with storage topos:tmp",
+    "particle minecraft:explosion ~ ~0.5 ~ 1 0.2 1 0 6 force",
+    "playsound minecraft:entity.iron_golem.attack hostile @a[distance=..30] ~ ~ ~ 1.5 0.5",
+    "kill @s",
+])
+fn(S, "semana1/capataz/invocar_mineros", reset_cd("mineros") + [
     "execute store result score #n topos if entity @e[tag=topos_cap_esbirro]",
-    "execute if score #n topos matches 6.. run return 0",
+    "execute if score #n topos matches 8.. run return 0",
     "execute positioned ~2 ~ ~ run function topos:semana1/minero/nuevo",
     "execute positioned ~-2 ~ ~ run function topos:semana1/minero/nuevo",
-    "execute if score #cap_fase topos matches 2 positioned ~ ~ ~2 run function topos:semana1/minero/nuevo",
+    "execute if score #cap_fase topos matches 2.. positioned ~ ~ ~2 run function topos:semana1/minero/nuevo",
+    "execute if score #cap_fase topos matches 2.. positioned ~ ~ ~-2 run function topos:semana1/centinela",
+    "execute if score #cap_fase topos matches 4 positioned ~2 ~ ~2 run function topos:semana1/minero/veterano",
     "tag @e[tag=topos_nuevo] add topos_cap_esbirro",
     "tag @e[tag=topos_nuevo] remove topos_nuevo",
     "playsound minecraft:entity.zombie.ambient hostile @a[distance=..30] ~ ~ ~ 1 0.5",
     'title @a[distance=..30] actionbar {text:"¡A trabajar, mineros!",color:"dark_green"}',
 ])
-fn(S, "semana1/capataz/derrumbe", [
-    'execute as @a[distance=..25,gamemode=!spectator,gamemode=!creative,sort=random,limit=3] at @s run summon minecraft:marker ~ ~ ~ {Tags:["topos_derrumbe"]}',
+fn(S, "semana1/capataz/derrumbe", reset_cd("derrumbe") + [
+    "scoreboard players set #n topos 3",
+    "execute if score #cap_fase topos matches 3 run scoreboard players set #n topos 4",
+    "execute if score #cap_fase topos matches 4 run scoreboard players set #n topos 5",
+    f'execute if score #n topos matches 3 as {JUG.replace("..30", "..25")[:-1]},sort=random,limit=3] at @s run summon minecraft:marker ~ ~ ~ {{Tags:["topos_derrumbe"]}}',
+    f'execute if score #n topos matches 4 as {JUG.replace("..30", "..25")[:-1]},sort=random,limit=4] at @s run summon minecraft:marker ~ ~ ~ {{Tags:["topos_derrumbe"]}}',
+    f'execute if score #n topos matches 5 as {JUG.replace("..30", "..25")[:-1]},sort=random,limit=5] at @s run summon minecraft:marker ~ ~ ~ {{Tags:["topos_derrumbe"]}}',
     "playsound minecraft:block.gravel.break hostile @a[distance=..30] ~ ~ ~ 1.5 0.5",
 ])
 fn(S, "semana1/capataz/derrumbe_tick", [
     "scoreboard players add @s topos_t 1",
-    "execute if score @s topos_t matches ..39 run particle minecraft:falling_dust{block_state:{Name:\"minecraft:gravel\"}} ~ ~4 ~ 1 0.2 1 0 3 force",
+    'execute if score @s topos_t matches ..39 run particle minecraft:falling_dust{block_state:"minecraft:gravel"} ~ ~4 ~ 1 0.2 1 0 3 force',
     "execute if score @s topos_t matches ..39 run particle minecraft:dust{color:[1.0,0.1,0.0],scale:1.0} ~ ~0.1 ~ 1 0 1 0 4 force",
     "execute if score @s topos_t matches 40.. run function topos:semana1/capataz/derrumbe_cae",
 ])
-fn(S, "semana1/capataz/derrumbe_cae", [
-    "particle minecraft:block{block_state:{Name:\"minecraft:gravel\"}} ~ ~1 ~ 1 1 1 0 80 force",
+fn(S, "semana1/capataz/derrumbe_cae", dano_fase("derrumbe") + [
+    'particle minecraft:block{block_state:"minecraft:gravel"} ~ ~1 ~ 1 1 1 0 80 force',
     "playsound minecraft:block.gravel.fall hostile @a[distance=..20] ~ ~ ~ 2 0.5",
     "playsound minecraft:entity.generic.explode hostile @a[distance=..20] ~ ~ ~ 0.6 1.4",
-    "execute as @a[distance=..2,gamemode=!spectator,gamemode=!creative] run damage @s 8 minecraft:falling_block",
+    "execute store result storage topos:tmp dmg int 1 run scoreboard players get #dmg topos",
+    "execute as @a[distance=..2,gamemode=!spectator,gamemode=!creative] run function topos:semana1/capataz/danar_derrumbe with storage topos:tmp",
     "kill @s",
+])
+fn(S, "semana1/capataz/danar_derrumbe", ["$damage @s $(dmg) minecraft:falling_block"])
+fn(S, "semana1/capataz/grito", reset_cd("grito") + [
+    "playsound minecraft:entity.warden.roar hostile @a[distance=..40] ~ ~ ~ 1.5 0.7",
+    "particle minecraft:sonic_boom ~ ~2 ~ 0 0 0 0 1 force",
+    'title @a[distance=..30] actionbar {text:"¡El grito del Capataz apaga las luces!",color:"dark_purple"}',
+    f"effect give {JUG} minecraft:darkness 6 0",
+    f"effect give {JUG} minecraft:slowness 4 0",
+    f"execute as {JUG} run damage @s 8 minecraft:sonic_boom by @e[type=minecraft:skeleton,tag=topos_capataz,limit=1]",
+])
+fn(S, "semana1/capataz/castigo", reset_cd("castigo") + [
+    "# Castiga a quien se esconde lejos (a más de 18 bloques) dentro de la arena",
+    f"execute at {ARENA} as @a[distance=..30,gamemode=!spectator,gamemode=!creative] at @s unless entity {JEFE.replace('limit=1', 'distance=..18')} run function topos:semana1/capataz/castigar",
+])
+fn(S, "semana1/capataz/castigar", [
+    "damage @s 10 minecraft:magic",
+    "effect give @s minecraft:glowing 5 0",
+    "particle minecraft:soul ~ ~1 ~ 0.4 0.8 0.4 0.02 20 force",
+    'title @s actionbar {text:"«No te escondas en mi mina»",color:"dark_purple",italic:true}',
+])
+fn(S, "semana1/capataz/aura", [
+    "scoreboard players set #cd_aura topos 40",
+    "particle minecraft:soul_fire_flame ~ ~0.3 ~ 2 0.1 2 0 40 force",
+    "effect give @a[distance=..4,gamemode=!spectator,gamemode=!creative] minecraft:wither 4 2",
 ])
 fn(S, "semana1/capataz/sin_jugadores", [
     "scoreboard players add #cap_vacio topos 1",
@@ -909,18 +1152,23 @@ fn(S, "semana1/capataz/sin_jugadores", [
 fn(S, "semana1/capataz/reiniciar", [
     "scoreboard players set #capataz topos 0",
     "bossbar set topos:capataz visible false",
-    "bossbar set topos:capataz color yellow",
+    "bossbar set topos:capataz style notched_10",
     "kill @e[tag=topos_capataz]",
     "kill @e[tag=topos_cap_esbirro]",
     "kill @e[type=minecraft:marker,tag=topos_derrumbe]",
+    "kill @e[type=minecraft:marker,tag=topos_embestida]",
     msg("@a", "El Capataz Hueco volvió a las sombras. Inténtenlo de nuevo cuando estén listos.", "red"),
 ])
 fn(S, "semana1/capataz/victoria", [
     "scoreboard players set #capataz topos 0",
     "scoreboard players set #capataz_vencido topos 1",
     "bossbar set topos:capataz visible false",
+    "bossbar set topos:capataz style notched_10",
+    f"execute at {JEFE} run particle minecraft:explosion_emitter ~ ~1 ~ 1 1 1 0 3 force",
+    "kill @e[tag=topos_capataz]",
     "kill @e[tag=topos_cap_esbirro]",
     "kill @e[type=minecraft:marker,tag=topos_derrumbe]",
+    "kill @e[type=minecraft:marker,tag=topos_embestida]",
     "title @a times 10 100 30",
     'title @a title {text:"¡El Capataz Hueco cayó!",color:"gold",bold:true}',
     'title @a subtitle {text:"Primer fragmento de la Llave de Topos",color:"gray"}',
@@ -930,10 +1178,495 @@ fn(S, "semana1/capataz/victoria", [
     f"execute at {ARENA} run particle minecraft:totem_of_undying ~ ~1 ~ 1 1 1 0.5 200 force",
 ])
 fn(S, "semana1/capataz/recompensa", [
-    give("esquirla", 4),
-    give("nucleo", 1),
-    "xp add @s 10 levels",
-    msg("@s", "Recibiste 4 Esquirlas de Rayo, 1 Núcleo y 10 niveles.", "green"),
+    give("esquirla", 6),
+    give("nucleo", 2),
+    "xp add @s 15 levels",
+    msg("@s", "Recibiste 6 Esquirlas de Rayo, 2 Núcleos y 15 niveles.", "green"),
+])
+
+
+# --- Tablas de botín de las Minas (formato 26.3) ----------------------------------------
+def _cnt(a, b):
+    return {"type": "minecraft:set_count", "count": {"type": "minecraft:uniform", "min": a, "max": b}}
+
+
+def it(name, w, a=1, b=1):
+    e = {"type": "minecraft:item", "name": name, "weight": w}
+    if (a, b) != (1, 1):
+        e["modifier"] = _cnt(a, b)
+    return e
+
+
+def libro(ench, lvl, w):
+    return {"type": "minecraft:item", "name": "minecraft:book", "weight": w,
+            "modifier": {"type": "minecraft:set_enchantments", "enchantments": {ench: lvl}}}
+
+
+def custom(key, w, color, nombre):
+    base = {"esquirla": "minecraft:jigsaw", "nucleo": "minecraft:structure_block"}[key]
+    modelo = {"esquirla": "minecraft:prismarine_crystals", "nucleo": "minecraft:echo_shard"}[key]
+    return {"type": "minecraft:item", "name": base, "weight": w, "modifier": {
+        "type": "minecraft:set_components", "components": {
+            "minecraft:item_name": {"text": nombre, "color": color},
+            "minecraft:item_model": modelo,
+            "minecraft:custom_data": {"topos": key},
+            "minecraft:enchantment_glint_override": True,
+            "minecraft:lore": [{"text": "Material de TOPOS", "color": "dark_aqua", "italic": False}]}}}
+
+
+ESQ = lambda w: custom("esquirla", w, "aqua", "Esquirla de Rayo")
+NUC = lambda w: custom("nucleo", w, "gold", "Núcleo de Cobre Cargado")
+VACIO = lambda w: {"type": "minecraft:empty", "weight": w}
+
+BOTIN = {
+    "t1": [
+        (4, 6, [it("minecraft:iron_ingot", 20, 2, 6), it("minecraft:raw_copper", 20, 3, 9), it("minecraft:coal", 20, 4, 12),
+                it("minecraft:bread", 15, 2, 5), it("minecraft:torch", 15, 6, 16), it("minecraft:rail", 10, 4, 12)]),
+        (1, 1, [VACIO(80), it("minecraft:diamond_pickaxe", 8), it("minecraft:bucket", 12)]),
+    ],
+    "t2": [
+        (4, 7, [it("minecraft:gold_ingot", 15, 2, 6), it("minecraft:redstone", 15, 4, 12), it("minecraft:lapis_lazuli", 15, 4, 12),
+                it("minecraft:cooked_beef", 15, 3, 6), it("minecraft:iron_ingot", 15, 3, 8), it("minecraft:experience_bottle", 10, 2, 5),
+                libro("minecraft:efficiency", 2, 5), libro("minecraft:protection", 2, 5), libro("minecraft:unbreaking", 2, 5)]),
+        (1, 1, [VACIO(70), it("minecraft:diamond", 15, 1, 2), ESQ(15)]),
+    ],
+    "t3": [
+        (5, 8, [it("minecraft:diamond", 15, 1, 3), it("minecraft:golden_apple", 10), it("minecraft:ender_pearl", 10, 1, 3),
+                it("minecraft:experience_bottle", 15, 4, 8), it("minecraft:gold_ingot", 15, 4, 8), it("minecraft:cooked_beef", 10, 4, 8),
+                libro("minecraft:efficiency", 4, 6), libro("minecraft:fortune", 2, 6), libro("minecraft:protection", 3, 6), libro("minecraft:sharpness", 3, 6)]),
+        (1, 1, [VACIO(55), ESQ(30), it("minecraft:diamond_chestplate", 15)]),
+    ],
+    "t4": [
+        (6, 9, [it("minecraft:diamond", 18, 3, 6), it("minecraft:golden_apple", 15, 1, 2), it("minecraft:ancient_debris", 10, 1, 2),
+                it("minecraft:netherite_scrap", 6), it("minecraft:experience_bottle", 15, 6, 12), it("minecraft:ender_pearl", 10, 2, 4),
+                libro("minecraft:fortune", 3, 6), libro("minecraft:unbreaking", 3, 6), libro("minecraft:sharpness", 5, 4)]),
+        (1, 2, [VACIO(50), NUC(20), ESQ(20), it("minecraft:netherite_upgrade_smithing_template", 8), libro("minecraft:mending", 1, 6)]),
+    ],
+}
+for tier, pools in BOTIN.items():
+    js(S, f"data/topos/loot_table/minas/{tier}.json", {
+        "type": "minecraft:chest",
+        "pools": [{"rolls": {"type": "minecraft:uniform", "min": a, "max": b} if a != b else a, "entries": e} for a, b, e in pools],
+    })
+fn(S, "admin/prueba/botin", [
+    "# Pone 4 cofres de prueba (uno por nivel) en fila hacia el este",
+] + [f'setblock ~{2 + 2 * i} ~ ~ minecraft:chest{{LootTable:"topos:minas/{t}"}}' for i, t in enumerate(BOTIN)] + [
+    msg("@s", "4 cofres de prueba: T1, T2, T3 y T4 hacia el este. Ábrelos.", "green"),
+])
+
+
+# ---------------------------------------------------------------------------
+# Las Minas Olvidadas: construcción por código, puertas, zona protegida,
+# estatua protegida, emboscadas, palancas de la capilla, El Fundidor y punto de reaparición.
+# ---------------------------------------------------------------------------
+import re as _re
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import minas as M  # noqa: E402
+
+M.ITEM_SNBT["placa_1"] = stack_snbt("placa_1")
+PASOS_MINAS = M.pasos()
+ORIGEN = "@e[type=minecraft:marker,tag=topos_minas_origen,limit=1]"
+EN_ORIGEN = f"execute at {ORIGEN} run "
+X1, Y1, Z1, X2, Y2, Z2 = M.CAJA
+CAJA_SEL = f"dx={X2 - X1},dy={Y2 - Y1},dz={Z2 - Z1}"
+EN_CAJA = f"execute at {ORIGEN} positioned ~{X1} ~{Y1} ~{Z1} "
+
+# Altura mínima y máxima relativa que toca la obra (para validar dónde se para Carlo)
+_ys = []
+for _paso in PASOS_MINAS:
+    for _c in _paso:
+        _m = _re.match(r"(?:fill|setblock) ~(-?\d*) ~(-?\d*) ~(-?\d*)(?: ~(-?\d*) ~(-?\d*) ~(-?\d*))?", _c)
+        if _m:
+            _ys.append(int(_m.group(2) or 0))
+            if _m.group(5) is not None:
+                _ys.append(int(_m.group(5) or 0))
+Y_MIN_REL, Y_MAX_REL = min(_ys), max(_ys) + 20  # +20 de margen para los abetos
+Y_ORIGEN_MIN = -64 - Y_MIN_REL
+Y_ORIGEN_MAX = 319 - Y_MAX_REL
+N = len(PASOS_MINAS)
+
+fn(S, "admin/construir/minas", [
+    "# Construye la montaña de la Bocamina y Las Minas Olvidadas con origen en tus pies.",
+    "execute if score #minas_obra topos matches 1 run return run " + msg("@s", "Ya hay una construcción en curso. Espera a que termine.", "red"),
+    "execute store result score #y topos run data get entity @s Pos[1]",
+    f"execute unless score #y topos matches {Y_ORIGEN_MIN}..{Y_ORIGEN_MAX} run return run "
+    f'tellraw @s [{PREFIX},{{text:"Párate entre Y={Y_ORIGEN_MIN} e Y={Y_ORIGEN_MAX}: la mina baja {-Y_MIN_REL} bloques y la montaña sube {Y_MAX_REL}.",color:"red"}}]',
+    "# Borra la obra anterior (anclas, origen, mobs de emboscada) para no duplicar",
+    "kill @e[type=minecraft:marker,tag=topos_ancla]",
+    "kill @e[type=minecraft:chest_minecart,tag=topos_vagoneta]",
+    "kill @e[type=minecraft:marker,tag=topos_minas_origen]",
+    "kill @e[tag=topos_emb_mob]",
+    "kill @e[tag=topos_fundidor]",
+    'execute align xyz run summon minecraft:marker ~ ~ ~ {Tags:["topos_minas_origen"]}',
+    EN_ORIGEN + "forceload add ~-82 ~-80 ~82 ~76",
+    "scoreboard players set #minas_obra topos 1",
+    "scoreboard players set #capilla topos 0",
+    "scoreboard players set #fundidor topos 0",
+    "scoreboard players set #obt1 topos 0",
+    "scoreboard players set #obt2 topos 0",
+    "scoreboard players set #obt3 topos 0",
+    *[f"scoreboard players set #pal{_k} topos 0" for _k in range(1, len(M.PALANCAS) + 1)],
+    "scoreboard players set #minas_construida topos 0",
+    f'tellraw @a[gamemode=creative] [{PREFIX},{{text:"Construyendo Las Minas Olvidadas ({N} pasos). No te muevas lejos.",color:"gold"}}]',
+    "# Quien esté bajo tierra en la obra sube al origen (el relleno lo enterraría)",
+    f"execute at {ORIGEN} positioned ~-80 ~-104 ~-78 run tp @a[dx=160,dy=100,dz=152] {ORIGEN}",
+    "schedule function topos:minas/construir/r000 40t replace",
+])
+# Relleno previo: todo el aire bajo tierra de la caja vuelve a ser roca, así no quedan
+# huecos de construcciones anteriores (la obra nueva vuelve a excavar lo que corresponde).
+_rell = []
+for _y in range(-104, -3, 32):
+    for _x in range(-80, 81, 32):
+        for _z in range(-78, 75, 32):
+            _y2, _x2, _z2 = min(_y + 31, -4), min(_x + 31, 80), min(_z + 31, 74)
+            _rell.append(f"fill ~{_x} ~{_y} ~{_z} ~{_x2} ~{_y2} ~{_z2} minecraft:deepslate replace #minecraft:air")
+_RPASO = 8
+_rpasos = [_rell[i:i + _RPASO] for i in range(0, len(_rell), _RPASO)]
+for _i, _cmds in enumerate(_rpasos):
+    _sig = (f"schedule function topos:minas/construir/r{_i + 1:03d} 3t replace" if _i + 1 < len(_rpasos)
+            else "schedule function topos:minas/construir/p000 3t replace")
+    fn(S, f"minas/construir/r{_i:03d}", [
+        f"execute unless score #minas_obra topos matches 1 run return 0",
+        *[EN_ORIGEN + c for c in _cmds],
+        _sig,
+    ])
+for i, paso in enumerate(PASOS_MINAS):
+    sig = (f"schedule function topos:minas/construir/p{i + 1:03d} 3t replace" if i + 1 < N
+           else "schedule function topos:minas/construir/fin 5t replace")
+    fn(S, f"minas/construir/p{i:03d}", [
+        f"execute unless entity {ORIGEN} run return run scoreboard players set #minas_obra topos 0",
+        f"execute at {ORIGEN} unless loaded ~-80 ~ ~-78 run return run schedule function topos:minas/construir/p{i:03d} 10t replace",
+        f"execute at {ORIGEN} unless loaded ~80 ~ ~74 run return run schedule function topos:minas/construir/p{i:03d} 10t replace",
+        f"execute at {ORIGEN} unless loaded ~-80 ~ ~74 run return run schedule function topos:minas/construir/p{i:03d} 10t replace",
+        f"execute at {ORIGEN} unless loaded ~80 ~ ~-78 run return run schedule function topos:minas/construir/p{i:03d} 10t replace",
+        EN_ORIGEN + f"function topos:minas/construir/c{i:03d}",
+        f'title @a[gamemode=creative] actionbar {{text:"Construyendo Las Minas: paso {i + 1}/{N}",color:"gold"}}',
+        sig,
+    ])
+    fn(S, f"minas/construir/c{i:03d}", paso)
+fn(S, "minas/limpiar", [
+    "# Segunda pasada: grava de las trampas, bloques que caían y objetos sueltos dentro de las Minas",
+    "execute as @e[type=minecraft:marker,tag=topos_trampa] at @s run fill ~-3 ~-1 ~-3 ~3 ~5 ~3 minecraft:air replace minecraft:gravel",
+    EN_CAJA + f"run kill @e[type=minecraft:falling_block,{CAJA_SEL}]",
+    EN_CAJA + f"run kill @e[type=minecraft:item,{CAJA_SEL}]",
+    "execute as @e[type=minecraft:marker,tag=topos_trampa] run scoreboard players set @s topos_t 0",
+    "tag @e[type=minecraft:marker,tag=topos_trampa] remove topos_disparada",
+])
+fn(S, "minas/construir/fin", [
+    "function topos:minas/limpiar",
+    "schedule function topos:minas/limpiar 60t replace",
+    EN_CAJA + f"run kill @e[type=minecraft:item,{CAJA_SEL}]",
+    EN_ORIGEN + "forceload remove ~-82 ~-80 ~82 ~76",
+    "scoreboard players set #minas_obra topos 0",
+    "scoreboard players set #minas_construida topos 1",
+    f'tellraw @a[gamemode=creative] [{PREFIX},{{text:"Las Minas Olvidadas están listas. Todas las puertas quedaron cerradas.",color:"green"}}]',
+    "execute as @a[gamemode=creative] at @s run playsound minecraft:block.anvil.use master @s ~ ~ ~ 1 0.8",
+])
+fn(S, "admin/construir/cancelar", [
+    "schedule clear topos:minas/construir/fin",
+] + [f"schedule clear topos:minas/construir/r{i:03d}" for i in range(len(_rpasos))] + [f"schedule clear topos:minas/construir/p{i:03d}" for i in range(N)] + [
+    EN_ORIGEN + "forceload remove ~-82 ~-80 ~82 ~76",
+    "scoreboard players set #minas_obra topos 0",
+    msg("@s", "Construcción cancelada (lo ya puesto se queda).", "red"),
+])
+fn(S, "admin/construir/ir", [
+    "# Te lleva al origen de la obra",
+    f"tp @s {ORIGEN}",
+])
+
+# --- Puertas -------------------------------------------------------------------------
+CENTRO_PUERTA = {}
+for nombre, (x1, y1, z1, x2, y2, z2, _v, _e) in M.PUERTAS.items():
+    cx, cy, cz = (x1 + x2) / 2 + 0.5, y1 + 1, (z1 + z2) / 2 + 0.5
+    CENTRO_PUERTA[nombre] = (cx, cy, cz)
+    fn(S, f"minas/puerta/{nombre}/abrir", [EN_ORIGEN + c for c in M._puerta_cmds(nombre, False)] + [
+        f"execute at {ORIGEN} positioned ~{cx} ~{cy} ~{cz} run particle minecraft:cloud ~ ~ ~ 1 1 1 0.02 40",
+        f"execute at {ORIGEN} positioned ~{cx} ~{cy} ~{cz} run playsound minecraft:block.iron_door.open master @a ~ ~ ~ 2 0.6",
+        f"execute at {ORIGEN} positioned ~{cx} ~{cy} ~{cz} run playsound minecraft:block.piston.contract master @a ~ ~ ~ 2 0.5",
+    ])
+    fn(S, f"minas/puerta/{nombre}/cerrar", [EN_ORIGEN + c for c in M._puerta_cmds(nombre, True)])
+    fn(S, f"admin/minas/abrir_{nombre}", [f"function topos:minas/puerta/{nombre}/abrir", msg("@s", f"Puerta '{nombre}' abierta.", "green")])
+    fn(S, f"admin/minas/cerrar_{nombre}", [f"function topos:minas/puerta/{nombre}/cerrar", msg("@s", f"Puerta '{nombre}' cerrada.", "green")])
+
+# --- Zona protegida ---------------------------------------------------------------------
+js(S, "data/topos/tags/entity_type/explosivos.json", {"values": [
+    "minecraft:creeper", "minecraft:enderman", "minecraft:tnt", "minecraft:tnt_minecart", "minecraft:end_crystal"]})
+_EX1, _EY1, _EZ1, _EX2, _EY2, _EZ2 = M.ESTATUA_CAJA
+EN_ESTATUA = f"execute at {ORIGEN} positioned ~{_EX1} ~{_EY1} ~{_EZ1} "
+ESTATUA_SEL = f"dx={_EX2 - _EX1},dy={_EY2 - _EY1},dz={_EZ2 - _EZ1}"
+_ZONAS_SIN_PICAR = [M.ESTATUA_CAJA] + [
+    (x1 - 5, y1 - 5, z1 - 5, x2 + 5, y2 + 5, z2 + 5) for (x1, y1, z1, x2, y2, z2) in M.ZONA_PUERTA.values()]
+fn(S, "minas/proteger", [
+    "# Todo se puede romper salvo la capa exterior de barreras.",
+    "# Excepciones (velocidad de picado x0): la estatua del Capataz y el marco de cada puerta.",
+    "tag @a remove topos_en_zona",
+    *[f"execute at {ORIGEN} positioned ~{x1} ~{y1} ~{z1} run tag @a[dx={x2 - x1},dy={y2 - y1},dz={z2 - z1},gamemode=!creative,gamemode=!spectator] add topos_en_zona"
+      for (x1, y1, z1, x2, y2, z2) in _ZONAS_SIN_PICAR],
+    "execute as @a[tag=topos_en_zona,tag=!topos_protegido] run function topos:minas/proteger_on",
+    "execute as @a[tag=topos_en_zona] run attribute @s minecraft:block_break_speed modifier add topos:zona_protegida -1 add_multiplied_total",
+    "execute as @a[tag=!topos_en_zona,tag=topos_protegido] run function topos:minas/proteger_off",
+    "# Sin explosiones dentro de las Minas",
+    EN_CAJA + f"run kill @e[type=#topos:explosivos,{CAJA_SEL}]",
+])
+fn(S, "minas/proteger_on", [
+    "tag @s add topos_protegido",
+    "attribute @s minecraft:block_break_speed modifier add topos:zona_protegida -1 add_multiplied_total",
+    'title @s actionbar {text:"Aquí no se puede picar",color:"gray"}',
+])
+fn(S, "minas/proteger_off", [
+    "tag @s remove topos_protegido",
+    "attribute @s minecraft:block_break_speed modifier remove topos:zona_protegida",
+])
+
+# --- Emboscadas ---------------------------------------------------------------------------
+EMB = {
+    "t1": [("minero", 2)],
+    "t2": [("minero", 2), ("centinela", 1)],
+    "t3": [("minero", 2), ("veterano", 1), ("centinela", 1), ("arana", 1)],
+    "t4": [("veterano", 2), ("centinela", 2), ("ceniciento", 1)],
+}
+SPAWN = {
+    "minero": "function topos:semana1/minero/nuevo",
+    "veterano": "function topos:semana1/minero/veterano",
+    "centinela": "function topos:semana1/centinela",
+    "arana": 'summon minecraft:cave_spider ~ ~ ~ {Tags:["topos_visto","topos_nuevo"],PersistenceRequired:1b}',
+    "ceniciento": 'summon minecraft:wither_skeleton ~ ~ ~ {Tags:["topos_visto","topos_nuevo"],PersistenceRequired:1b,CustomName:'
+                  + txt("Ceniciento de la Fundición", "dark_red") + ',equipment:{mainhand:{id:"minecraft:stone_axe",count:1}},drop_chances:{mainhand:0.0f}}',
+}
+fn(S, "minas/emboscada/revisar", [
+    "execute if entity @s[tag=topos_usada] run return run function topos:minas/emboscada/recargar",
+    "execute if entity @a[distance=..6,gamemode=!spectator,gamemode=!creative] run function topos:minas/emboscada/disparar",
+])
+fn(S, "minas/emboscada/recargar", [
+    "scoreboard players remove @s topos_t 1",
+    "execute if score @s topos_t matches ..0 unless entity @a[distance=..20] run tag @s remove topos_usada",
+])
+disp = ["tag @s add topos_usada", "scoreboard players set @s topos_t 300",
+        "playsound minecraft:entity.zombie.ambient hostile @a ~ ~ ~ 1.5 0.6",
+        "particle minecraft:large_smoke ~ ~1 ~ 0.6 0.6 0.6 0.02 30",
+        'title @a[distance=..10] actionbar {text:"¡Emboscada!",color:"red"}']
+for t, grupo in EMB.items():
+    lines = []
+    RETAG = ["tag @e[tag=topos_nuevo,distance=..3] add topos_emb_mob", "tag @e[tag=topos_nuevo,distance=..3] remove topos_nuevo"]
+    for tipo, n in grupo:
+        for _ in range(n):
+            lines += [SPAWN[tipo]] + RETAG  # re-etiquetar uno a uno: minero/nuevo toca a todo topos_nuevo cercano
+    lines.append("execute store result score #n topos if entity @a[distance=..20,gamemode=!spectator,gamemode=!creative]")
+    lines.append("execute if score #n topos matches 5.. run " + SPAWN["minero"])
+    lines += ["tag @e[tag=topos_nuevo,distance=..3] add topos_emb_mob", "tag @e[tag=topos_nuevo,distance=..3] remove topos_nuevo"]
+    fn(S, f"minas/emboscada/{t}", lines)
+    disp.append(f"execute if entity @s[tag=topos_{t}] run function topos:minas/emboscada/{t}")
+fn(S, "minas/emboscada/disparar", disp)
+
+# --- Palancas de la capilla -------------------------------------------------------------
+G = M.G
+_pal = []
+for k, (_px, _py, _pz, _f) in enumerate(M.PALANCAS, 1):
+    _pal.append(f"execute at {ORIGEN} positioned ~{_px} ~{_py} ~{_pz} if block ~ ~ ~ minecraft:lever[powered=true] unless score #pal{k} topos matches 1 run function topos:minas/capilla/palanca{k}_on")
+    _pal.append(f"execute at {ORIGEN} positioned ~{_px} ~{_py} ~{_pz} if block ~ ~ ~ minecraft:lever[powered=false] if score #pal{k} topos matches 1 run function topos:minas/capilla/palanca{k}_off")
+    fn(S, f"minas/capilla/palanca{k}_on", [
+        f"scoreboard players set #pal{k} topos 1",
+        "function topos:minas/capilla/contar",
+        f'tellraw @a [{PREFIX},{{selector:"@p[distance=..8,gamemode=!spectator]",color:"aqua"}},{{text:" encontró y activó una palanca escondida (",color:"yellow"}},'
+        f'{{score:{{name:"#npal",objective:"topos"}},color:"yellow"}},{{text:"/{len(M.PALANCAS)}).",color:"yellow"}}]',
+        "playsound minecraft:block.lever.click master @a ~ ~ ~ 1 0.6",
+    ])
+    fn(S, f"minas/capilla/palanca{k}_off", [
+        f"scoreboard players set #pal{k} topos 0",
+        "function topos:minas/capilla/contar",
+        f'tellraw @a [{PREFIX},{{selector:"@p[distance=..8,gamemode=!spectator]",color:"aqua"}},{{text:" bajó una palanca escondida. Hay que dejar las {len(M.PALANCAS)} arriba.",color:"gray"}}]',
+    ])
+fn(S, "minas/capilla/contar", ["scoreboard players set #npal topos 0"] + [
+    f"execute if score #pal{j} topos matches 1 run scoreboard players add #npal topos 1" for j in range(1, len(M.PALANCAS) + 1)])
+fn(S, "minas/capilla/palancas", _pal + ["function topos:minas/capilla/revisar"])
+
+# --- Placas: al recogerlas se abre la siguiente zona ------------------------------------
+PLACA_PUERTA = {1: ("galerias", "Placa del Norte", "Se abrió la bajada al Depósito."),
+                2: ("deposito", "Placa del Río", "Se abrió el paso a las Vías y la Fosa."),
+                3: ("fosa", "Placa de la Raíz", "Se abrió el paso a las Vetas de sculk.")}
+_rec = []
+for i, (pta, nom, txt_abre) in PLACA_PUERTA.items():
+    _rec.append(f"execute unless score #obt{i} topos matches 1 as @a[gamemode=!spectator] if {has_item(f'placa_{i}')} run function topos:minas/placa/obtener{i}")
+    fn(S, f"minas/placa/obtener{i}", [
+        f"execute if score #obt{i} topos matches 1 run return 0",
+        f"scoreboard players set #obt{i} topos 1",
+        f'tellraw @a [{PREFIX},{{selector:"@s",color:"aqua"}},{{text:" obtuvo la {nom} ({i}/3).",color:"gold"}}]',
+        "execute as @a at @s run playsound minecraft:ui.toast.challenge_complete master @s ~ ~ ~ 0.6 1.2",
+        f"execute if entity {ORIGEN} run function topos:minas/puerta/{pta}/abrir",
+    ] + ([f"execute unless entity {ORIGEN} at @e[type=minecraft:marker,tag=topos_a_deposito,limit=1] run function topos:abrir"] if i == 2 else []) + [
+        msg("@a", txt_abre, "gold"),
+    ])
+fn(S, "minas/placa/revisar", _rec)
+fn(S, "minas/capilla/revisar", [
+    f"execute at {ORIGEN} " + " ".join(f"if block ~{x} ~{y} ~{z} minecraft:lever[powered=true]" for (x, y, z, _f) in M.PALANCAS)
+    + " run function topos:minas/capilla/abrir",
+])
+fn(S, "minas/capilla/abrir", [
+    "scoreboard players set #capilla topos 1",
+    msg("@a", f"Las {len(M.PALANCAS)} palancas están arriba: se abrió la capilla escondida de las galerías.", "gold"),
+    "function topos:minas/puerta/capilla/abrir",
+    f"execute at {ORIGEN} positioned ~{CENTRO_PUERTA['capilla'][0]} ~{G + 1} ~{CENTRO_PUERTA['capilla'][2]} run playsound minecraft:block.vault.open_shutter master @a[distance=..40] ~ ~ ~ 2 0.7",
+    f"execute at {ORIGEN} positioned ~{CENTRO_PUERTA['capilla'][0]} ~{G + 1} ~{CENTRO_PUERTA['capilla'][2]} run title @a[distance=..60] actionbar {{text:\"Algo de piedra se movió en las galerías...\",color:\"gold\"}}",
+])
+
+# --- El Fundidor (minijefe de la Fosa, suelta la Placa de la Raíz) ---------------------
+FUND = "@e[tag=topos_fundidor,limit=1]"
+AF = "@e[type=minecraft:marker,tag=topos_a_fundidor,limit=1]"
+fn(S, "minas/fundidor/revisar", [
+    f"execute if score #fundidor topos matches 1 at {AF} unless entity @a[distance=..40,gamemode=!spectator,gamemode=!creative] run return run function topos:minas/fundidor/reiniciar",
+    f"execute if score #fundidor topos matches 1 unless entity {FUND} run return run function topos:minas/fundidor/vencido",
+    f"execute if score #fundidor topos matches 0 at {AF} if entity @a[distance=..10,gamemode=!spectator,gamemode=!creative] run function topos:minas/fundidor/aparecer",
+    f"execute if score #fundidor topos matches 1 as {FUND} at @s unless entity {AF.replace('limit=1', 'distance=..20,limit=1')} run tp @s {AF}",
+    f"execute if score #fundidor topos matches 1 store result bossbar topos:fundidor value run data get entity {FUND} Health",
+    f"execute if score #fundidor topos matches 1 at {AF} run bossbar set topos:fundidor players @a[distance=..40]",
+])
+fn(S, "minas/fundidor/aparecer", [
+    "scoreboard players set #fundidor topos 1",
+    'summon minecraft:skeleton ~ ~ ~ {Tags:["topos_visto","topos_fundidor","topos_emb_mob"],PersistenceRequired:1b,'
+    f'CustomName:{txt("El Fundidor", "gold", bold=True)},CustomNameVisible:1b,DeathLootTable:"minecraft:empty",'
+    'equipment:{mainhand:{id:"minecraft:golden_axe",count:1,components:{"minecraft:enchantments":{"minecraft:fire_aspect":2,"minecraft:sharpness":3}}},'
+    'head:{id:"minecraft:netherite_helmet",count:1},chest:{id:"minecraft:chainmail_chestplate",count:1}},'
+    "drop_chances:{mainhand:0.0f,head:0.0f,chest:0.0f},"
+    'active_effects:[{id:"minecraft:fire_resistance",duration:-1,amplifier:0b,show_particles:0b}],'
+    'attributes:[{id:"minecraft:max_health",base:400},{id:"minecraft:scale",base:1.6},{id:"minecraft:attack_damage",base:9},'
+    '{id:"minecraft:armor",base:14},{id:"minecraft:armor_toughness",base:4},{id:"minecraft:knockback_resistance",base:0.8},'
+    '{id:"minecraft:movement_speed",base:0.3},{id:"minecraft:step_height",base:1.5}],Health:400f}',
+    "bossbar set topos:fundidor visible true",
+    "bossbar set topos:fundidor value 400",
+    "playsound minecraft:entity.blaze.ambient hostile @a[distance=..40] ~ ~ ~ 2 0.5",
+    'title @a[distance=..30] title {text:"El Fundidor",color:"gold"}',
+    'title @a[distance=..30] subtitle {text:"Guardián de la Placa de la Raíz",color:"gray"}',
+    "function topos:semana1/centinela",
+    "function topos:semana1/centinela",
+    "tag @e[tag=topos_nuevo,distance=..3] add topos_emb_mob",
+    "tag @e[tag=topos_nuevo,distance=..3] remove topos_nuevo",
+])
+fn(S, "minas/fundidor/reiniciar", [
+    "scoreboard players set #fundidor topos 0",
+    "kill @e[tag=topos_fundidor]",
+    "bossbar set topos:fundidor visible false",
+])
+fn(S, "minas/fundidor/vencido", [
+    "scoreboard players set #fundidor topos 2",
+    "bossbar set topos:fundidor visible false",
+    f"execute at {AF} run " + summon_item("placa_3", 1, "~ ~1 ~", "Invulnerable:1b"),
+    f"execute at {AF} run " + summon_item("esquirla", 2, "~ ~1 ~", "Invulnerable:1b"),
+    f"execute at {AF} run summon minecraft:experience_orb ~ ~1 ~ {{Value:200}}",
+    f"execute at {AF} run playsound minecraft:ui.toast.challenge_complete master @a[distance=..40] ~ ~ ~ 1 1",
+    f'execute at {AF} run tellraw @a [{PREFIX},{{selector:"@p[distance=..40,gamemode=!spectator]",color:"aqua"}},{{text:" y su grupo derrotaron al Fundidor. La Placa de la Raíz quedó en la fundición.",color:"gold"}}]',
+
+])
+
+# --- Punto de reaparición ante la Puerta Sellada ------------------------------------------
+fn(S, "minas/punto", [
+    "execute as @e[type=minecraft:marker,tag=topos_punto] at @s as @a[distance=..4,tag=!topos_punto_minas,gamemode=!spectator] run function topos:minas/punto_fijar",
+])
+fn(S, "minas/punto_fijar", [
+    "tag @s add topos_punto_minas",
+    "spawnpoint @s ~ ~ ~",
+    'title @s actionbar {text:"Reaparecerás aquí, ante la Puerta Sellada",color:"aqua"}',
+])
+
+# --- Bucle de las Minas (cada segundo) ---------------------------------------------------
+fn(S, "minas/segundo", [
+    f"execute unless entity {ORIGEN} run return 0",
+    "execute if score #minas_obra topos matches 1 run return 0",
+    "function topos:minas/proteger",
+    "execute as @e[type=minecraft:marker,tag=topos_emboscada] at @s run function topos:minas/emboscada/revisar",
+    "execute unless score #capilla topos matches 1 run function topos:minas/capilla/palancas",
+    "function topos:minas/placa/revisar",
+    "function topos:minas/fundidor/revisar",
+    "function topos:minas/punto",
+])
+
+fn(S, "admin/minas/reiniciar", [
+    "# Deja la mina como recién construida (sin reconstruir bloques ni botín)",
+    *[f"function topos:minas/puerta/{n}/cerrar" for n in M.PUERTAS],
+    *[EN_ORIGEN + f"setblock ~{x} ~{y} ~{z} minecraft:lever[{f},powered=false]" for (x, y, z, f) in M.PALANCAS],
+    "scoreboard players set #capilla topos 0",
+    "scoreboard players set #obt1 topos 0",
+    "scoreboard players set #obt2 topos 0",
+    "scoreboard players set #obt3 topos 0",
+    *[f"scoreboard players set #pal{_k} topos 0" for _k in range(1, len(M.PALANCAS) + 1)],
+    "# progreso de la semana 1: hierro, oleadas y placas vuelven a cero",
+    "scoreboard players set #hierro topos 0",
+    "kill @e[tag=topos_oleada_mob]",
+    "scoreboard players set #oleada topos 0",
+    "scoreboard players set #placas topos 0",
+    "scoreboard players set #placa1 topos 0",
+    "scoreboard players set #placa2 topos 0",
+    "scoreboard players set #placa3 topos 0",
+    "scoreboard players set #minas topos 0",
+    "execute if score #capataz topos matches 1 run function topos:semana1/capataz/reiniciar",
+    "scoreboard players set #capataz_vencido topos 0",
+    "scoreboard players set #capataz topos 0",
+    "bossbar set topos:capataz visible false",
+    "# las placas que alguien tenga guardadas se retiran (si no, abrirían puertas al instante)",
+    *[f'clear @a *[minecraft:custom_data~{{topos:"placa_{i}"}}]' for i in (1, 2, 3)],
+    *[f'kill @e[type=minecraft:item,nbt={{Item:{{components:{{"minecraft:custom_data":{{topos:"placa_{i}"}}}}}}}}]' for i in (1, 2, 3)],
+    "function topos:minas/fundidor/reiniciar",
+    "kill @e[tag=topos_emb_mob]",
+    "tag @e[type=minecraft:marker,tag=topos_emboscada] remove topos_usada",
+    "tag @a remove topos_punto_minas",
+    "function topos:minas/limpiar",
+    msg("@s", "Minas reiniciadas: puertas cerradas; hierro, oleadas, placas, palancas, Fundidor y emboscadas en cero.", "green"),
+])
+fn(S, "admin/minas/reiniciar_todo", [
+    "# Deja la dungeon como nueva: reconstruye todo (paredes, cofres, vagonetas, palancas, puertas)",
+    "# y pone en cero el progreso de la semana 1. No toca el Campamento ni la semana/acto de la campaña.",
+    f"execute unless entity {ORIGEN} run return run " + msg("@s", "No hay mina construida. Usa primero /function topos:admin/construir/minas.", "red"),
+    "execute if score #minas_obra topos matches 1 run return run " + msg("@s", "Ya hay una construcción en curso. Espera a que termine.", "red"),
+    "function topos:admin/minas/reiniciar",
+    *[f"advancement revoke @a only topos:diario/{a}" for a in ("s1_hierro", "s1_deposito", "s1_placas", "s1_minas", "s1_capataz")],
+    f"tp @s {ORIGEN}",
+    "execute at @s run function topos:admin/construir/minas",
+    msg("@a", "Las Minas Olvidadas se están restaurando. Estarán listas en unos segundos.", "gold"),
+])
+fn(S, "admin/minas/ver_palancas", [
+    "# Marca con partículas las palancas escondidas (solo las ve quien corre el comando)",
+    *[f"execute at {ORIGEN} positioned ~{x + 0.5} ~{y + 0.5} ~{z + 0.5} run particle minecraft:end_rod ~ ~ ~ 0.1 3 0.1 0 60 force @s" for (x, y, z, _f) in M.PALANCAS],
+    *[f"execute at {ORIGEN} positioned ~{x + 0.5} ~{y + 0.5} ~{z + 0.5} run particle minecraft:glow ~ ~ ~ 0.3 0.3 0.3 0 20 force @s" for (x, y, z, _f) in M.PALANCAS],
+    f'tellraw @s [{PREFIX},{{text:"Palancas: ",color:"yellow"}},{{score:{{name:"#npal",objective:"topos"}},color:"aqua"}},{{text:"/{len(M.PALANCAS)} arriba (marcadas con partículas).",color:"yellow"}}]',
+])
+# --- Lectura de la estatua: anota en el chat (y en el log) cada bloque distinto al generado ---
+_CAND = ["air", "light", "cave_air", "bone_block", "black_concrete", "magma_block", "sea_lantern", "glowstone", "shroomlight",
+         "pearlescent_froglight", "ochre_froglight", "verdant_froglight", "white_concrete", "light_gray_concrete",
+         "gray_concrete", "quartz_block", "smooth_quartz", "quartz_bricks", "calcite", "diorite", "polished_diorite",
+         "snow_block", "white_wool", "light_gray_wool", "gray_wool", "black_wool", "coal_block", "end_rod",
+         "redstone_lamp", "lantern", "soul_lantern", "candle", "torch", "wall_torch", "soul_torch", "soul_wall_torch",
+         "iron_block", "gold_block", "raw_gold_block", "raw_iron_block", "deepslate", "cobbled_deepslate",
+         "polished_blackstone", "blackstone", "tuff", "sandstone", "smooth_sandstone", "birch_planks", "glass",
+         "tinted_glass", "white_stained_glass", "light_gray_stained_glass", "black_stained_glass", "beacon",
+         "sea_pickle", "crying_obsidian", "obsidian", "chain", "iron_chain", "dark_oak_log", "dark_oak_planks",
+         "polished_andesite", "andesite", "stone", "bone_block", "skeleton_skull", "wither_skeleton_skull",
+         "glow_lichen", "amethyst_block", "jack_o_lantern", "campfire", "soul_campfire", "deepslate_bricks"]
+fn(S, "admin/minas/leer_celda", [
+    *[f'$execute if block ~ ~ ~ minecraft:{c} run return run tellraw @s {{text:"DIF $(x) $(y) $(z) {c}"}}' for c in dict.fromkeys(_CAND)],
+    '$tellraw @s {text:"DIF $(x) $(y) $(z) otro"}',
+])
+_leer = []
+_ex1, _ey1, _ez1, _ex2, _ey2, _ez2 = 9, M.A - 1, -21, 31, M.A + 39, 21
+for _x in range(_ex1, _ex2 + 1):
+    for _y in range(_ey1, _ey2 + 1):
+        for _z in range(_ez1, _ez2 + 1):
+            _n = M.get(_x, _y, _z)
+            if _n in ("<sin tocar>", "<fuera>"):
+                continue
+            _b = _n.split("[")[0].split("{")[0]
+            _leer.append(f"execute at {ORIGEN} positioned ~{_x} ~{_y} ~{_z} unless block ~ ~ ~ {_b} run function topos:admin/minas/leer_celda {{x:{_x},y:{_y},z:{_z}}}")
+fn(S, "admin/minas/leer_estatua", [
+    msg("@s", "Leyendo la estatua del Capataz...", "gray"),
+    *_leer,
+    msg("@s", "Lectura terminada.", "gray"),
+])
+fn(S, "admin/minas/ayuda", [
+    f'tellraw @s [{PREFIX},{{text:"Las Minas Olvidadas",color:"gold"}}]',
+    'tellraw @s {text:"  /function topos:admin/construir/minas  (construye en tus pies)",color:"gray"}',
+    'tellraw @s {text:"  /function topos:admin/construir/ir  ·  /function topos:admin/construir/cancelar",color:"gray"}',
+    'tellraw @s {text:"  /function topos:admin/minas/reiniciar_todo  (deja la dungeon como nueva)",color:"gray"}',
+    'tellraw @s {text:"  /function topos:admin/minas/ver_palancas",color:"gray"}',
+    'tellraw @s {text:"  /function topos:admin/minas/reiniciar",color:"gray"}',
+    'tellraw @s {text:"  /function topos:admin/minas/abrir_<pozo|capilla|galerias|deposito|fosa|sellada> (y cerrar_...)",color:"gray"}',
 ])
 
 
