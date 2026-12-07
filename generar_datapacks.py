@@ -15,7 +15,7 @@ import sys
 import zipfile
 
 FORMATO = 121
-VERSION = "0.8.7"
+VERSION = "0.8.8"
 
 PACKS = {}
 
@@ -659,6 +659,7 @@ fn(C, "casino/load", [
     "scoreboard objectives add casino_id dummy",
     "scoreboard objectives add casino_t dummy",
     "scoreboard objectives add casino_res dummy",
+    "scoreboard objectives add casino_dir dummy",
     "scoreboard players set #3 casino 3",
     "scoreboard players set #6 casino 6",
 ])
@@ -692,7 +693,8 @@ fn(C, "casino/intentar", [
 ] + [f"execute if score #r casino matches {lo}..{hi} run scoreboard players set @s casino_res {c}"
      for (c, hi), lo in zip(CASINO_TABLA, [1] + [h + 1 for _, h in CASINO_TABLA[:-1]])] + [
     "scoreboard players set @s casino_t 70",
-    "setblock ~ ~ ~ minecraft:lever[face=wall,facing=south,powered=true]",
+    "execute if score @s casino_dir matches 0 run setblock ~ ~ ~ minecraft:lever[face=wall,facing=south,powered=true]",
+    "execute if score @s casino_dir matches 1 run setblock ~ ~ ~ minecraft:lever[face=wall,facing=north,powered=true]",
     "playsound minecraft:block.lever.click block @a[distance=..12] ~ ~ ~ 1 0.8",
     "playsound minecraft:block.chain.place block @a[distance=..12] ~ ~ ~ 1 0.6",
 ])
@@ -742,7 +744,8 @@ fn(C, "casino/fijar3", [
     f'execute if score #sym3 casino matches {i + 1} run data modify entity @s item set value {{id:"{s}",count:1}}'
     for i, s in enumerate(SIMBOLOS)])
 fn(C, "casino/pagar", [
-    "setblock ~ ~ ~ minecraft:lever[face=wall,facing=south,powered=false]",
+    "execute if score @s casino_dir matches 0 run setblock ~ ~ ~ minecraft:lever[face=wall,facing=south,powered=false]",
+    "execute if score @s casino_dir matches 1 run setblock ~ ~ ~ minecraft:lever[face=wall,facing=north,powered=false]",
     "execute as @a[tag=topos_jugando] if score @s casino_id = #m casino_id run tag @s add topos_ganador",
     "execute if score #res casino matches 1 run function topos:casino/premio/carbon",
     "execute if score #res casino matches 2 run function topos:casino/premio/carbon_medio",
@@ -817,18 +820,19 @@ fn(C, "npc/cajero/aparecer", [
 
 # Entidades de las tragamonedas (rodillos y palanca). Las pone el fin del Campamento o admin/casino/colocar.
 _cas_ent = ["kill @e[tag=topos_casino_ent]"]
-for _n, (_x0, _zb) in enumerate(CAMP.MAQUINAS, start=1):
-    _zf = _zb + 1
-    _cas_ent.append(f'execute at {CAMP_ORIGEN} run summon minecraft:interaction ~{_x0 + 3.5} ~1 ~{_zf + 0.5} '
+for _n, (_x0, _zb, _f) in enumerate(CAMP.MAQUINAS, start=1):
+    _xl, _zf, _rods = CAMP.maquina_partes(_x0, _zb, _f)
+    _cas_ent.append(f'execute at {CAMP_ORIGEN} run summon minecraft:interaction ~{_xl + 0.5} ~1 ~{_zf + 0.5} '
                     f'{{width:0.8f,height:0.8f,response:1b,Tags:["topos_casino_ent","topos_slot","topos_slot_{_n}"]}}')
     for _i in range(3):
         _cas_ent.append(
-            f'execute at {CAMP_ORIGEN} run summon minecraft:item_display ~{_x0 + _i + 0.5} ~1.5 ~{_zf + 0.45} '
+            f'execute at {CAMP_ORIGEN} run summon minecraft:item_display ~{_rods[_i] + 0.5} ~1.5 ~{_zf + 0.5} '
             f'{{item:{{id:"{SIMBOLOS[(_i + _n) % 6]}",count:1}},billboard:"vertical",'
             'transformation:{left_rotation:[0f,0f,0f,1f],right_rotation:[0f,0f,0f,1f],translation:[0f,0f,0f],scale:[0.7f,0.7f,0.7f]},'
             f'Tags:["topos_casino_ent","topos_rod","topos_r{_i + 1}","topos_slot_{_n}"]}}')
     _cas_ent.append(f"scoreboard players set @e[tag=topos_slot_{_n}] casino_id {_n}")
     _cas_ent.append(f"scoreboard players set @e[tag=topos_slot_{_n},type=minecraft:interaction] casino_t 0")
+    _cas_ent.append(f"scoreboard players set @e[tag=topos_slot_{_n},type=minecraft:interaction] casino_dir {0 if _f == 'south' else 1}")
 _cas_ent += [
     "tag @a remove topos_jugando",
     "kill @e[tag=topos_cajero]",
@@ -842,7 +846,7 @@ fn(C, "admin/casino/colocar", [
     "function topos:casino/colocar",
     msg("@s", "Tragamonedas y Cajero colocados.", "green"),
 ])
-fn(C, "admin/casino/ir", [f'execute at {CAMP_ORIGEN} run tp @s ~{CAMP.CASINO[0] + 8} ~ ~{CAMP.CASINO[1]} 90 0'])
+fn(C, "admin/casino/ir", [f'execute at {CAMP_ORIGEN} run tp @s ~{CAMP.CASINO_CAJA[1] + 6} ~ ~{(CAMP.CASINO_CAJA[2] + CAMP.CASINO_CAJA[3]) // 2} 90 0'])
 
 # --- Protección del Campamento ---------------------------------------------------------
 # Dentro de las zonas protegidas, los jugadores en survival pasan a modo aventura: pueden abrir
