@@ -15,7 +15,7 @@ import sys
 import zipfile
 
 FORMATO = 121
-VERSION = "0.8.9"
+VERSION = "0.9.0"
 
 PACKS = {}
 
@@ -877,7 +877,7 @@ fn(C, "npc/cajero/aparecer", [
     'VillagerData:{type:"minecraft:plains",profession:"minecraft:cleric",level:5},'
     "Offers:{Recipes:[" + trade('{id:"minecraft:diamond",count:1}', stack_snbt("ficha", 3)) + "]}}",
     "team join topos_npc @e[tag=topos_cajero,distance=..1]",
-    "execute as @e[tag=topos_cajero,distance=..1] run tp @s ~ ~ ~ 180 0",
+    "execute as @e[tag=topos_cajero,distance=..1] run tp @s ~ ~ ~ -90 0",
     "particle minecraft:wax_on ~ ~1 ~ 0.5 1 0.5 0 20",
 ])
 
