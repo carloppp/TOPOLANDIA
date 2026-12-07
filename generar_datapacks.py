@@ -15,7 +15,7 @@ import sys
 import zipfile
 
 FORMATO = 121
-VERSION = "0.8.5"
+VERSION = "0.8.6"
 
 PACKS = {}
 
@@ -247,7 +247,7 @@ js(C, "pack.mcmeta", {"pack": {
                     {"text": f" v{VERSION}\nReglas, anclas, NPCs, armaduras y diario", "color": "gray"}],
     "min_format": FORMATO, "max_format": FORMATO}})
 tag_fn(C, "minecraft", "load", ["topos:load"])
-tag_fn(C, "topos", "segundo", ["topos:dia/segundo"])
+tag_fn(C, "topos", "segundo", ["topos:dia/segundo", "topos:campamento/sin_explosiones"])
 tag_fn(C, "topos", "diagnostico", [])
 
 fn(C, "load", [
@@ -586,7 +586,9 @@ fn(C, "campamento/construir/fin", [
     "kill @e[type=minecraft:marker,tag=topos_a_cartografo]",
     "kill @e[type=minecraft:marker,tag=topos_a_calderero]",
     "kill @e[type=minecraft:marker,tag=topos_a_spawn]",
-] + [f'execute at {CAMP_ORIGEN} run summon minecraft:marker ~{x + 0.5} ~{y} ~{z + 0.5} {{Tags:["topos_ancla_camp","topos_a_{n}"]}}'
+    "kill @e[type=minecraft:marker,tag=topos_camp_zona]",
+] + [f'execute at {CAMP_ORIGEN} run summon minecraft:marker ~{x + 0.5} ~{y} ~{z + 0.5} {{Tags:["topos_ancla_camp","topos_camp_zona","topos_camp_zr{r}"]}}'
+     for (x, y, z, r) in CAMP.ZONAS] + [f'execute at {CAMP_ORIGEN} run summon minecraft:marker ~{x + 0.5} ~{y} ~{z + 0.5} {{Tags:["topos_ancla_camp","topos_a_{n}"]}}'
      for n, (x, y, z) in CAMP.ANCLAS.items()] + [
     f'execute at {CAMP_ORIGEN} run summon minecraft:marker ~{_sx + 0.5} ~{_sy} ~{_sz + 0.5} {{Tags:["topos_ancla_camp","topos_a_spawn"]}}',
     f"execute at {CAMP_ORIGEN} run setworldspawn ~{_sx} ~{_sy} ~{_sz}",
@@ -613,6 +615,63 @@ fn(C, "admin/construir/campamento", [
     "schedule function topos:campamento/construir/p0 40t replace",
 ])
 fn(C, "admin/construir/ir_campamento", [f"tp @s {CAMP_ORIGEN}"])
+
+# --- Protección del Campamento ---------------------------------------------------------
+# Dentro de las zonas protegidas, los jugadores en survival pasan a modo aventura: pueden abrir
+# cofres, usar mesas, dormir y hablar con los aldeanos, pero no romper ni poner bloques.
+# Al salir vuelven a survival. Creativo/espectador y quien tenga la etiqueta topos_admin no cambian.
+_CAMP_RADIOS = sorted({r for (_, _, _, r) in CAMP.ZONAS})
+tag_fn(C, "minecraft", "tick", ["topos:campamento/proteger"])
+js(C, "data/topos/tags/entity_type/camp_explosivos.json", {"values": [
+    "minecraft:creeper", "minecraft:enderman", "minecraft:tnt", "minecraft:tnt_minecart", "minecraft:end_crystal",
+    "minecraft:wither_skull", "minecraft:fireball", "minecraft:small_fireball"]})
+fn(C, "campamento/proteger", [
+    "execute if score #camp_prot topos matches 0 run return 0",
+    "execute as @a[gamemode=survival,tag=!topos_admin] at @s if function topos:campamento/en_zona run function topos:campamento/entrar",
+    "execute as @a[gamemode=adventure,tag=topos_en_camp] at @s unless function topos:campamento/en_zona run function topos:campamento/salir",
+    "execute as @a[tag=topos_en_camp,gamemode=!adventure] run tag @s remove topos_en_camp",
+])
+fn(C, "campamento/en_zona", [
+    f"execute if entity @e[type=minecraft:marker,tag=topos_camp_zr{r},distance=..{r}] run return 1" for r in _CAMP_RADIOS
+] + ["return 0"])
+fn(C, "campamento/entrar", [
+    "gamemode adventure @s",
+    "tag @s add topos_en_camp",
+    'title @s actionbar {text:"Campamento protegido: puedes usar cofres y hablar con los aldeanos",color:"gold"}',
+])
+fn(C, "campamento/salir", [
+    "gamemode survival @s",
+    "tag @s remove topos_en_camp",
+])
+fn(C, "campamento/sin_explosiones", [
+    f"execute at @e[type=minecraft:marker,tag=topos_camp_zr{r}] run kill @e[type=#topos:camp_explosivos,distance=..{r + 6}]" for r in _CAMP_RADIOS
+])
+fn(C, "admin/campamento/marcar_zonas", [
+    "# Vuelve a poner las zonas protegidas sin reconstruir (usa el origen del Campamento ya construido)",
+    "kill @e[type=minecraft:marker,tag=topos_camp_zona]",
+] + [f'execute at {CAMP_ORIGEN} run summon minecraft:marker ~{x + 0.5} ~{y} ~{z + 0.5} {{Tags:["topos_ancla_camp","topos_camp_zona","topos_camp_zr{r}"]}}'
+     for (x, y, z, r) in CAMP.ZONAS] + [
+    f'execute if entity {CAMP_ORIGEN} run ' + msg("@s", "Zonas protegidas del Campamento colocadas.", "green"),
+    f'execute unless entity {CAMP_ORIGEN} run ' + msg("@s", "No encuentro el origen del Campamento: constrúyelo primero.", "red"),
+])
+fn(C, "admin/campamento/proteccion_on", [
+    "scoreboard players set #camp_prot topos 1",
+    msg("@s", "Protección del Campamento ACTIVADA (survival -> aventura dentro).", "green"),
+])
+fn(C, "admin/campamento/proteccion_off", [
+    "scoreboard players set #camp_prot topos 0",
+    "execute as @a[tag=topos_en_camp] run function topos:campamento/salir",
+    msg("@s", "Protección del Campamento DESACTIVADA.", "yellow"),
+])
+fn(C, "admin/campamento/soy_admin", [
+    "tag @s add topos_admin",
+    "execute if entity @s[tag=topos_en_camp] run function topos:campamento/salir",
+    msg("@s", "Ya no te afecta la protección del Campamento (etiqueta topos_admin). Quítala con admin/campamento/no_soy_admin.", "green"),
+])
+fn(C, "admin/campamento/no_soy_admin", [
+    "tag @s remove topos_admin",
+    msg("@s", "Vuelves a estar sujeto a la protección del Campamento.", "green"),
+])
 
 # --- Semana 1 día por día ------------------------------------------------------------
 DIAS = {

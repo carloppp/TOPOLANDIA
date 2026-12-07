@@ -173,9 +173,13 @@ CAMINOS_EXT = [
     ([(2, 42), (14, 39), (24, 34), (29, 31)], 1.2),      # sendero al estanque
 ]
 ESTANQUE = (38, 28, 6.5)
+# Zonas protegidas (modo aventura para jugadores en survival): (x, y, z, radio)
+# El campamento entero (empalizada y torres) y las obras de afuera. El bosque y las colinas no.
 POZO = (0, -49)           # centro del montículo del Pozo Viejo
 MIRADOR = (44, -14)
 ASERRADERO = (-45, 6)
+ZONAS = [(0, 0, 0, 35), (POZO[0], 2, POZO[1] + 1, 14), (ASERRADERO[0], 0, ASERRADERO[1] + 1, 11),
+         (MIRADOR[0], 8, MIRADOR[1], 11), (ESTANQUE[0] - 5, 0, ESTANQUE[1], 5), (5, 1, 55, 3)]
 
 
 def _terreno(m):
