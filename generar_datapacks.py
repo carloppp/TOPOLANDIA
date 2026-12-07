@@ -15,7 +15,7 @@ import sys
 import zipfile
 
 FORMATO = 121
-VERSION = "0.7.0"
+VERSION = "0.7.1"
 
 PACKS = {}
 
@@ -571,10 +571,13 @@ fn(C, "admin/deshabilitar_cobre", [
 # Lista de tablas de cofre sacada de servidor/*.zip (Terralith, D&T, Incendium, t_and_t...) + vanilla.
 _TABLAS_COFRES = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "tablas_cofres.json"), encoding="utf-8"))
 PROB_NUCLEO_COFRE = 6  # % por cofre de estructura abierto por primera vez
+# 26.3: la condición usa "loot_tables" (lista o tag). Se usa un tag con required:false para que
+# no falle si un pack (Incendium, t_and_t...) no está cargado en ese mundo.
+js(C, "data/topos/tags/loot_table/cofres_estructura.json", {
+    "values": [{"id": t, "required": False} for t in _TABLAS_COFRES]})
 js(C, "data/topos/advancement/cofres/nucleo.json", {
-    "criteria": {f"t{i}": {"trigger": "minecraft:player_generates_container_loot", "conditions": {"loot_table": t}}
-                 for i, t in enumerate(_TABLAS_COFRES)},
-    "requirements": [[f"t{i}" for i in range(len(_TABLAS_COFRES))]],
+    "criteria": {"cofre": {"trigger": "minecraft:player_generates_container_loot",
+                           "conditions": {"loot_tables": "#topos:cofres_estructura"}}},
     "rewards": {"function": "topos:cofres/nucleo"},
 })
 fn(C, "cofres/nucleo", [
