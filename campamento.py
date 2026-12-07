@@ -21,7 +21,7 @@ import numpy as np
 RT = 60              # radio total de la obra (121x121)
 RC = 30              # radio de la empalizada
 SPAWN = (0, 0, 22)
-ANCLAS = {"cartografo": (14, 0, -14), "calderero": (-11, 0, -11)}
+ANCLAS = {"cartografo": (14, 0, -14), "calderero": (-11, 0, -11), "cajero": (-27, 0, 46)}
 YMIN, YMAX = -6, 40
 
 _rng = random.Random(1412)
@@ -62,7 +62,7 @@ def mc(b):
 FRAGILES = ("lantern", "torch", "carpet", "rail", "ladder", "sign", "_bed", "door", "grass", "fern",
             "poppy", "dandelion", "cornflower", "daisy", "bluet", "allium", "tulip", "lily", "sugar_cane", "wheat",
             "carrots", "potatoes", "beetroots", "bush", "leaf_litter", "wildflowers", "water", "lava", "cobweb",
-            "candle", "chain", "campfire", "sweet_berry")
+            "candle", "chain", "campfire", "sweet_berry", "lever", "pressure_plate")
 
 
 class Mundo:
@@ -171,6 +171,7 @@ CAMINOS_EXT = [
     ([(-31, 0), (-37, 3), (-42, 4)], 1.8),               # aserradero
     ([(1, -35), (12, -33), (24, -29), (34, -22), (40, -15)], 1.3),   # sendero al mirador
     ([(2, 42), (14, 39), (24, 34), (29, 31)], 1.2),      # sendero al estanque
+    ([(0, 43), (-5, 42), (-9, 42)], 1.6),                 # al Salón de la Fortuna (casino)
 ]
 ESTANQUE = (38, 28, 6.5)
 # Zonas protegidas (modo aventura para jugadores en survival): (x, y, z, radio)
@@ -178,7 +179,10 @@ ESTANQUE = (38, 28, 6.5)
 POZO = (0, -49)           # centro del montículo del Pozo Viejo
 MIRADOR = (44, -14)
 ASERRADERO = (-45, 6)
-ZONAS = [(0, 0, 0, 35), (POZO[0], 2, POZO[1] + 1, 14), (ASERRADERO[0], 0, ASERRADERO[1] + 1, 11),
+CASINO = (-20, 42)       # Salón de la Fortuna: x -30..-10, z 36..48
+# Tragamonedas: x0 de cada máquina; fila trasera z=37, frente z=38. Palanca en (x0+3, 1, 38).
+MAQUINAS = [(x0, 37) for x0 in (-29, -24, -19, -14)]
+ZONAS = [(0, 0, 0, 35), (CASINO[0], 1, CASINO[1], 15), (POZO[0], 2, POZO[1] + 1, 14), (ASERRADERO[0], 0, ASERRADERO[1] + 1, 11),
          (MIRADOR[0], 8, MIRADOR[1], 11), (ESTANQUE[0] - 5, 0, ESTANQUE[1], 5), (5, 1, 55, 3)]
 
 
@@ -206,7 +210,8 @@ def _terreno(m):
             h *= 1.0 + 0.6 * _ss(-10, -40, z)       # más altas al norte (bosque)
             h *= 1.0 - 0.5 * _ss(20, 45, z)         # suaves al sur (llegada)
             h = -1 + max(0.0, h) * _ss(0.5, 5.0, d)
-            for (cx, cz, rr, base) in ((MIRADOR[0], MIRADOR[1], 4, 2), (ASERRADERO[0], ASERRADERO[1], 9, -1)):
+            for (cx, cz, rr, base) in ((MIRADOR[0], MIRADOR[1], 4, 2), (ASERRADERO[0], ASERRADERO[1], 9, -1),
+                                       (CASINO[0], CASINO[1], 13, -1)):
                 dd = math.hypot(x - cx, z - cz)
                 if dd < rr + 5:
                     t = _ss(rr, rr + 5, dd)
@@ -1034,6 +1039,98 @@ def _mirador(m):
     m.ocup[cx - 6 + RT:cx + 5 + RT, cz - 4 + RT:cz + 5 + RT] = True
 
 
+def _maquina(m, x0, zb):
+    """Tragamonedas de 4 de ancho: 3 rodillos (item_display, los pone el generador) y palanca a la derecha."""
+    zf = zb + 1
+    for x in range(x0, x0 + 4):
+        m.set(x, 0, zb, "minecraft:polished_blackstone_bricks")
+        m.set(x, 1, zb, "minecraft:black_concrete" if x < x0 + 3 else "minecraft:polished_blackstone_bricks")
+        m.set(x, 2, zb, "minecraft:gold_block" if x in (x0, x0 + 3) else "minecraft:black_concrete")
+        m.set(x, 3, zb, "minecraft:waxed_cut_copper")
+        m.set(x, 4, zb, "minecraft:waxed_cut_copper_slab[type=bottom]")
+        m.set(x, 0, zf, "minecraft:waxed_copper_block")
+        m.set(x, 1, zf, "minecraft:air")
+        m.set(x, 2, zf, "minecraft:ochre_froglight" if x < x0 + 3 else "minecraft:waxed_copper_block")
+    m.set(x0 + 3, 1, zf, "minecraft:lever[face=wall,facing=south,powered=false]")
+    m.cartel(x0 + 1, 3, zf, "minecraft:dark_oak_wall_sign[facing=south]", ["", "Tragamonedas", "1 ficha", ""])
+
+
+def _casino(m):
+    """Salón de la Fortuna: casino con 4 tragamonedas y el Cajero (1 diamante = 3 fichas)."""
+    cx, cz = CASINO
+    x1, x2, z1, z2 = cx - 10, cx + 10, cz - 6, cz + 6
+    m.fill(x1 - 1, -1, z1 - 1, x2 + 2, -1, z2 + 1, "minecraft:polished_andesite", marcar=False)
+    m.ocup[x1 - 2 + RT:x2 + 4 + RT, z1 - 2 + RT:z2 + 3 + RT] = True
+    for x in range(x1, x2 + 1):
+        for z in range(z1, z2 + 1):
+            borde = x in (x1, x2) or z in (z1, z2)
+            if borde:
+                m.set(x, 0, z, _piedra(x, 0, z, ["stone_bricks", "mossy_stone_bricks", "polished_andesite", "stone_bricks"]))
+                m.fill(x, 1, z, x, 4, z, "minecraft:dark_oak_planks")
+            else:
+                m.set(x, -1, z, "minecraft:dark_oak_planks" if (x + z) % 2 else "minecraft:spruce_planks", marcar=False)
+                m.fill(x, 0, z, x, 12, z, "minecraft:air")
+    # entramado y ventanas
+    for z in (z1, z2):
+        for x in range(x1, x2 + 1, 4):
+            m.fill(x, 0, z, x, 4, z, "minecraft:stripped_dark_oak_log[axis=y]")
+        m.fill(x1, 5, z, x2, 5, z, "minecraft:stripped_dark_oak_log[axis=x]")
+    for x in (x1, x2):
+        m.fill(x, 0, z1, x, 4, z1, "minecraft:stripped_dark_oak_log[axis=y]")
+        m.fill(x, 0, z2, x, 4, z2, "minecraft:stripped_dark_oak_log[axis=y]")
+        m.fill(x, 5, z1 + 1, x, 5, z2 - 1, "minecraft:stripped_dark_oak_log[axis=z]")
+        for k in range(1, 7):
+            m.fill(x, 5 + k, z1 + k, x, 5 + k, z2 - k, "minecraft:dark_oak_planks")
+        m.set(x, 8, cz, "minecraft:orange_stained_glass")
+    for x in range(x1 + 2, x2 - 1, 4):
+        m.fill(x, 2, z2, x + 1, 3, z2, "minecraft:orange_stained_glass")
+    _techo_dos_aguas(m, x1, x2, z1, z2, 6, "minecraft:waxed_cut_copper_stairs", "minecraft:waxed_cut_copper", eje="x")
+    for x in range(x1 - 1, x2 + 2, 4):
+        m.set(x, 13, cz, "minecraft:lightning_rod[facing=up]")
+    # Puerta grande al este, con toldo y letrero
+    m.fill(x2, 0, cz - 1, x2, 3, cz + 1, "minecraft:air")
+    m.fill(x2, 4, cz - 1, x2, 4, cz + 1, "minecraft:gold_block")
+    for z in (cz - 2, cz + 2):
+        m.fill(x2 + 1, 0, z, x2 + 1, 3, z, "minecraft:stripped_dark_oak_log[axis=y]")
+        m.set(x2 + 1, 4, z, "minecraft:copper_lantern[hanging=false]")
+    for z in range(cz - 2, cz + 3):
+        m.set(x2 + 2, 4, z, f"minecraft:{'red' if z % 2 else 'yellow'}_wool")
+        m.set(x2 + 1, 5, z, f"minecraft:{'red' if z % 2 else 'yellow'}_wool")
+    m.fill(x2 + 1, -1, cz - 1, x2 + 3, -1, cz + 1, "minecraft:red_terracotta", marcar=False)
+    m.cartel(x2 + 2, 3, cz, "minecraft:dark_oak_wall_sign[facing=east]", ["Salón de la", "FORTUNA", "", "Fichas: Cajero"])
+    m.set(x2 + 1, 3, cz, "minecraft:dark_oak_planks")
+    # Alfombra roja del portón a las máquinas
+    m.fill(x1 + 1, 0, cz - 1, x2 - 1, 0, cz + 1, "minecraft:red_carpet")
+    m.fill(x1 + 1, 0, cz - 2, x2 - 1, 0, cz - 2, "minecraft:yellow_carpet")
+    # Tragamonedas
+    for x0, zb in MAQUINAS:
+        _maquina(m, x0, zb)
+    # Mesas con sillas
+    for tx in (cx - 1, cx + 5):
+        tz = cz + 3
+        m.set(tx, 0, tz, "minecraft:dark_oak_fence")
+        m.set(tx, 1, tz, "minecraft:dark_oak_pressure_plate")
+        m.set(tx - 1, 0, tz, "minecraft:dark_oak_stairs[facing=west,half=bottom]")
+        m.set(tx + 1, 0, tz, "minecraft:dark_oak_stairs[facing=east,half=bottom]")
+    # Mostrador del Cajero (esquina suroeste)
+    kx, kz = ANCLAS["cajero"][0], ANCLAS["cajero"][2]
+    m.fill(x1 + 1, 0, kz - 1, kx + 2, 0, kz - 1, "minecraft:polished_blackstone_brick_slab[type=top]")
+    m.set(kx + 2, 0, kz, "minecraft:polished_blackstone_brick_slab[type=top]")
+    m.set(kx + 2, 1, kz - 1, "minecraft:gold_block")
+    m.set(kx + 2, 2, kz - 1, "minecraft:copper_lantern[hanging=false]")
+    m.set(x1 + 1, 0, kz + 1, "minecraft:barrel[facing=up]")
+    m.set(x1 + 1, 1, kz + 1, "minecraft:gold_block")
+    m.set(kx + 1, 0, kz + 1, "minecraft:chest[facing=north]")
+    m.cartel(kx, 3, kz + 1, "minecraft:dark_oak_wall_sign[facing=north]", ["Cajero", "1 diamante", "= 3 fichas", ""])
+    # Candelabros
+    for x in (cx - 6, cx, cx + 6):
+        m.fill(x, 7, cz, x, 12, cz, "minecraft:iron_chain[axis=y]")
+        m.set(x, 6, cz, "minecraft:copper_lantern[hanging=true]")
+    for x in (x1 + 1, x2 - 1):
+        for z in (z1 + 3, z2 - 3):
+            m.set(x, 0, z, "minecraft:potted_bamboo")
+
+
 def _cartel_llegada(m):
     x, z = 5, 55
     y = m.suelo(x, z) + 1
@@ -1205,6 +1302,7 @@ def modelo():
     _estanque(m)
     _mirador(m)
     _cartel_llegada(m)
+    _casino(m)
     _faroles(m)
     _vegetacion(m)
     return m

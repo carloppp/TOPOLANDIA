@@ -15,7 +15,7 @@ import sys
 import zipfile
 
 FORMATO = 121
-VERSION = "0.8.6"
+VERSION = "0.8.7"
 
 PACKS = {}
 
@@ -85,6 +85,15 @@ item("nucleo", "minecraft:structure_block", {
     "minecraft:custom_data": '{topos:"nucleo"}',
     "minecraft:enchantment_glint_override": "true",
     "minecraft:rarity": '"rare"',
+})
+item("ficha", "minecraft:jigsaw", {
+    "minecraft:item_model": '"minecraft:copper_ingot"',
+    "minecraft:item_name": txt("Ficha de cobre", "#E0884A"),
+    "minecraft:lore": lore(("Moneda del Salón de la Fortuna.", "gray"),
+                           ("Una ficha = una tirada.", "gray"),
+                           ("Material de TOPOS", "dark_aqua")),
+    "minecraft:custom_data": '{topos:"ficha"}',
+    "minecraft:rarity": '"uncommon"',
 })
 for i, nombre in ((1, "del Norte"), (2, "del Río"), (3, "de la Raíz")):
     item(f"placa_{i}", "minecraft:paper", {
@@ -246,7 +255,7 @@ js(C, "pack.mcmeta", {"pack": {
     "description": [{"text": "TOPOS core", "color": "gold"},
                     {"text": f" v{VERSION}\nReglas, anclas, NPCs, armaduras y diario", "color": "gray"}],
     "min_format": FORMATO, "max_format": FORMATO}})
-tag_fn(C, "minecraft", "load", ["topos:load"])
+tag_fn(C, "minecraft", "load", ["topos:load", "topos:casino/load"])
 tag_fn(C, "topos", "segundo", ["topos:dia/segundo", "topos:campamento/sin_explosiones"])
 tag_fn(C, "topos", "diagnostico", [])
 
@@ -586,6 +595,7 @@ fn(C, "campamento/construir/fin", [
     "kill @e[type=minecraft:marker,tag=topos_a_cartografo]",
     "kill @e[type=minecraft:marker,tag=topos_a_calderero]",
     "kill @e[type=minecraft:marker,tag=topos_a_spawn]",
+    "kill @e[type=minecraft:marker,tag=topos_a_cajero]",
     "kill @e[type=minecraft:marker,tag=topos_camp_zona]",
 ] + [f'execute at {CAMP_ORIGEN} run summon minecraft:marker ~{x + 0.5} ~{y} ~{z + 0.5} {{Tags:["topos_ancla_camp","topos_camp_zona","topos_camp_zr{r}"]}}'
      for (x, y, z, r) in CAMP.ZONAS] + [f'execute at {CAMP_ORIGEN} run summon minecraft:marker ~{x + 0.5} ~{y} ~{z + 0.5} {{Tags:["topos_ancla_camp","topos_a_{n}"]}}'
@@ -599,6 +609,7 @@ fn(C, "campamento/construir/fin", [
     "kill @e[tag=topos_calderero]",
     "execute if score #dia topos matches 2.. at @e[type=minecraft:marker,tag=topos_a_calderero,limit=1] run function topos:npc/calderero/aparecer",
     "execute if score #dia topos matches 2.. at @e[type=minecraft:marker,tag=topos_a_calderero,limit=1] as @e[type=minecraft:villager,tag=topos_calderero,distance=..1] run tp @s ~ ~ ~ 0 0",
+    "function topos:casino/colocar",
     "scoreboard players set #camp_obra topos 0",
     msg("@a[gamemode=creative]", "Campamento listo. El spawn del mundo quedó junto a la puerta sur, frente al tablón.", "green"),
 ])
@@ -616,12 +627,228 @@ fn(C, "admin/construir/campamento", [
 ])
 fn(C, "admin/construir/ir_campamento", [f"tp @s {CAMP_ORIGEN}"])
 
+# --- Casino: Salón de la Fortuna ------------------------------------------------------------
+# Tragamonedas: 1 Ficha de cobre por tirada. Siempre hay premio. Cada tirada sale 3/3 (premio
+# completo) o 2/3 (premio a medias). Probabilidades sobre 1000:
+#   carbón 3/3 240 · 2/3 160 | hierro 3/3 180 · 2/3 120            (común 70 %)
+#   libro encantado 3/3 110 · objeto encantado medio 2/3 110        (medio 22 %)
+#   manzanas 3/3 (5) 14 · 2/3 (2) 26 | tótem 3/3 10 · 2/3 diamante 15 (raro 6.5 %)
+#   épico 2/3 manzana de Notch + 2 fragmentos de netherita 10 · 3/3 Núcleo 5 (1.5 %)
+CASINO_TABLA = [  # (código, límite acumulado, símbolo, completo)
+    (1, 240), (2, 400), (3, 580), (4, 700), (5, 810), (6, 920),
+    (7, 934), (8, 960), (9, 970), (10, 985), (12, 995), (11, 1000)]
+SIMBOLOS = ["minecraft:coal", "minecraft:iron_ingot", "minecraft:enchanted_book", "minecraft:golden_apple",
+            "minecraft:totem_of_undying", "minecraft:echo_shard"]
+GANADOR = "@a[tag=topos_ganador,limit=1]"
+LIBROS = ['"minecraft:mending":1', '"minecraft:unbreaking":3', '"minecraft:efficiency":5', '"minecraft:fortune":3',
+          '"minecraft:looting":3', '"minecraft:protection":4', '"minecraft:sharpness":5', '"minecraft:feather_falling":4']
+OBJETOS = [
+    'minecraft:iron_pickaxe[enchantments={"minecraft:efficiency":3,"minecraft:unbreaking":2}]',
+    'minecraft:iron_sword[enchantments={"minecraft:sharpness":3,"minecraft:unbreaking":2}]',
+    'minecraft:iron_axe[enchantments={"minecraft:efficiency":3,"minecraft:unbreaking":2}]',
+    'minecraft:bow[enchantments={"minecraft:power":3,"minecraft:unbreaking":2}]',
+    'minecraft:iron_chestplate[enchantments={"minecraft:protection":2,"minecraft:unbreaking":2}]',
+    'minecraft:iron_boots[enchantments={"minecraft:feather_falling":2,"minecraft:protection":2}]',
+    'minecraft:fishing_rod[enchantments={"minecraft:luck_of_the_sea":2,"minecraft:lure":2}]',
+]
+_CAS_FICHA = '*[minecraft:custom_data~{topos:"ficha"}]'
+
+tag_fn(C, "minecraft", "tick", ["topos:campamento/proteger", "topos:casino/tick"])
+fn(C, "casino/load", [
+    "scoreboard objectives add casino dummy",
+    "scoreboard objectives add casino_id dummy",
+    "scoreboard objectives add casino_t dummy",
+    "scoreboard objectives add casino_res dummy",
+    "scoreboard players set #3 casino 3",
+    "scoreboard players set #6 casino 6",
+])
+js(C, "data/topos/advancement/casino/palanca.json", {
+    "criteria": {"palanca": {"trigger": "minecraft:player_interacted_with_entity",
+                             "conditions": {"entity": {"type": "minecraft:entity_properties", "entity": "this",
+                                                       "predicate": {"nbt": "{Tags:[\"topos_slot\"]}"}}}}},
+    "rewards": {"function": "topos:casino/palanca"},
+})
+fn(C, "casino/palanca", [
+    "advancement revoke @s only topos:casino/palanca",
+    "tag @s add topos_click",
+    "execute as @e[type=minecraft:interaction,tag=topos_slot,distance=..8] at @s if function topos:casino/es_mio run function topos:casino/intentar",
+    "tag @s remove topos_click",
+])
+fn(C, "casino/es_mio", [
+    "execute on target if entity @s[tag=topos_click] run return 1",
+    "return 0",
+])
+fn(C, "casino/intentar", [
+    "# Corre como la palanca (interaction) que tocó el jugador marcado topos_click",
+    "data remove entity @s interaction",
+    'execute if score @s casino_t matches 1.. run return run title @a[tag=topos_click] actionbar {text:"Esta máquina está girando...",color:"gray"}',
+    'execute if entity @a[tag=topos_click,tag=topos_jugando] run return run title @a[tag=topos_click] actionbar {text:"Espera a que termine tu tirada",color:"gray"}',
+    f"execute store result score #f casino run clear @a[tag=topos_click,limit=1] {_CAS_FICHA} 0",
+    "execute if score #f casino matches 0 run return run function topos:casino/sin_ficha",
+    f"clear @a[tag=topos_click,limit=1] {_CAS_FICHA} 1",
+    "tag @a[tag=topos_click] add topos_jugando",
+    "scoreboard players operation @a[tag=topos_click] casino_id = @s casino_id",
+    "execute store result score #r casino run random value 1..1000",
+] + [f"execute if score #r casino matches {lo}..{hi} run scoreboard players set @s casino_res {c}"
+     for (c, hi), lo in zip(CASINO_TABLA, [1] + [h + 1 for _, h in CASINO_TABLA[:-1]])] + [
+    "scoreboard players set @s casino_t 70",
+    "setblock ~ ~ ~ minecraft:lever[face=wall,facing=south,powered=true]",
+    "playsound minecraft:block.lever.click block @a[distance=..12] ~ ~ ~ 1 0.8",
+    "playsound minecraft:block.chain.place block @a[distance=..12] ~ ~ ~ 1 0.6",
+])
+fn(C, "casino/sin_ficha", [
+    'title @a[tag=topos_click] actionbar {text:"Necesitas una Ficha de cobre (el Cajero da 3 por 1 diamante)",color:"red"}',
+    "execute as @a[tag=topos_click] at @s run playsound minecraft:block.note_block.bass master @s ~ ~ ~ 1 0.6",
+])
+fn(C, "casino/tick", [
+    "execute as @e[type=minecraft:interaction,tag=topos_slot,scores={casino_t=1..}] at @s run function topos:casino/maquina",
+])
+fn(C, "casino/maquina", [
+    "scoreboard players remove @s casino_t 1",
+    "scoreboard players operation #m casino_id = @s casino_id",
+    "scoreboard players operation #res casino = @s casino_res",
+    "# símbolo de la categoría (1..6); el tercer rodillo cambia si salió 2/3",
+    "scoreboard players operation #sym casino = #res casino",
+    "scoreboard players add #sym casino 1",
+    "scoreboard players operation #sym casino /= #2 topos",
+    "scoreboard players operation #medio casino = #res casino",
+    "scoreboard players operation #medio casino %= #2 topos",
+    "execute if score #res casino matches 11 run scoreboard players set #medio casino 1",
+    "execute if score #res casino matches 12 run scoreboard players set #medio casino 0",
+    "scoreboard players operation #sym3 casino = #sym casino",
+    "execute if score #medio casino matches 0 run scoreboard players operation #sym3 casino %= #6 casino",
+    "execute if score #medio casino matches 0 run scoreboard players add #sym3 casino 1",
+    "scoreboard players operation #mod casino = @s casino_t",
+    "scoreboard players operation #mod casino %= #3 casino",
+    "execute if score #mod casino matches 0 if score @s casino_t matches 19.. run playsound minecraft:block.note_block.hat block @a[distance=..12] ~ ~ ~ 0.5 1.6",
+    "execute if score #mod casino matches 0 if score @s casino_t matches 47.. as @e[type=minecraft:item_display,tag=topos_r1,distance=..5] if score @s casino_id = #m casino_id run function topos:casino/azar",
+    "execute if score #mod casino matches 0 if score @s casino_t matches 33.. as @e[type=minecraft:item_display,tag=topos_r2,distance=..5] if score @s casino_id = #m casino_id run function topos:casino/azar",
+    "execute if score #mod casino matches 0 if score @s casino_t matches 19.. as @e[type=minecraft:item_display,tag=topos_r3,distance=..5] if score @s casino_id = #m casino_id run function topos:casino/azar",
+    "execute if score @s casino_t matches 46 as @e[type=minecraft:item_display,tag=topos_r1,distance=..5] if score @s casino_id = #m casino_id run function topos:casino/fijar",
+    "execute if score @s casino_t matches 32 as @e[type=minecraft:item_display,tag=topos_r2,distance=..5] if score @s casino_id = #m casino_id run function topos:casino/fijar",
+    "execute if score @s casino_t matches 18 as @e[type=minecraft:item_display,tag=topos_r3,distance=..5] if score @s casino_id = #m casino_id run function topos:casino/fijar3",
+    "execute if score @s casino_t matches 46 run playsound minecraft:block.note_block.bell block @a[distance=..12] ~ ~ ~ 1 1.0",
+    "execute if score @s casino_t matches 32 run playsound minecraft:block.note_block.bell block @a[distance=..12] ~ ~ ~ 1 1.2",
+    "execute if score @s casino_t matches 18 run playsound minecraft:block.note_block.bell block @a[distance=..12] ~ ~ ~ 1 1.5",
+    "execute if score @s casino_t matches 12 run function topos:casino/pagar",
+])
+fn(C, "casino/azar", ["execute store result score #s casino run random value 1..6"] + [
+    f'execute if score #s casino matches {i + 1} run data modify entity @s item set value {{id:"{s}",count:1}}'
+    for i, s in enumerate(SIMBOLOS)])
+fn(C, "casino/fijar", [
+    f'execute if score #sym casino matches {i + 1} run data modify entity @s item set value {{id:"{s}",count:1}}'
+    for i, s in enumerate(SIMBOLOS)])
+fn(C, "casino/fijar3", [
+    f'execute if score #sym3 casino matches {i + 1} run data modify entity @s item set value {{id:"{s}",count:1}}'
+    for i, s in enumerate(SIMBOLOS)])
+fn(C, "casino/pagar", [
+    "setblock ~ ~ ~ minecraft:lever[face=wall,facing=south,powered=false]",
+    "execute as @a[tag=topos_jugando] if score @s casino_id = #m casino_id run tag @s add topos_ganador",
+    "execute if score #res casino matches 1 run function topos:casino/premio/carbon",
+    "execute if score #res casino matches 2 run function topos:casino/premio/carbon_medio",
+    "execute if score #res casino matches 3 run function topos:casino/premio/hierro",
+    "execute if score #res casino matches 4 run function topos:casino/premio/hierro_medio",
+    "execute if score #res casino matches 5 run function topos:casino/premio/libro",
+    "execute if score #res casino matches 6 run function topos:casino/premio/objeto",
+    "execute if score #res casino matches 7 run function topos:casino/premio/manzanas",
+    "execute if score #res casino matches 8 run function topos:casino/premio/manzanas_medio",
+    "execute if score #res casino matches 9 run function topos:casino/premio/totem",
+    "execute if score #res casino matches 10 run function topos:casino/premio/diamante",
+    "execute if score #res casino matches 11 run function topos:casino/premio/nucleo",
+    "execute if score #res casino matches 12 run function topos:casino/premio/notch",
+    "tag @a[tag=topos_ganador] remove topos_jugando",
+    "tag @a remove topos_ganador",
+])
+
+
+def _cas_aviso(texto, color, sonido, pitch, part):
+    return [
+        f'title {GANADOR} actionbar {{text:"{texto}",color:"{color}"}}',
+        f"playsound {sonido} master @a[distance=..16] ~ ~ ~ 1 {pitch}",
+        f"particle {part} ~ ~1 ~ 0.6 0.6 0.6 0.1 25",
+    ]
+
+
+def _cas_cantidad(item, lo, hi):
+    return [f"execute store result storage topos:casino n int 1 run random value {lo}..{hi}",
+            f"function topos:casino/dar_{item} with storage topos:casino"]
+
+
+for _it in ("coal", "iron_ingot"):
+    fn(C, f"casino/dar_{_it}", [f"$give {GANADOR} minecraft:{_it} $(n)"])
+fn(C, "casino/premio/carbon", _cas_cantidad("coal", 8, 16) + _cas_aviso("¡3/3! Carbón", "gray", "minecraft:entity.experience_orb.pickup", 1, "minecraft:smoke"))
+fn(C, "casino/premio/carbon_medio", _cas_cantidad("coal", 4, 8) + _cas_aviso("2/3: un poco de carbón", "gray", "minecraft:entity.experience_orb.pickup", 0.8, "minecraft:smoke"))
+fn(C, "casino/premio/hierro", _cas_cantidad("iron_ingot", 4, 8) + _cas_aviso("¡3/3! Hierro", "white", "minecraft:entity.experience_orb.pickup", 1.2, "minecraft:crit"))
+fn(C, "casino/premio/hierro_medio", _cas_cantidad("iron_ingot", 2, 4) + _cas_aviso("2/3: un poco de hierro", "white", "minecraft:entity.experience_orb.pickup", 1, "minecraft:crit"))
+fn(C, "casino/premio/libro", ["execute store result score #s casino run random value 1..8"] + [
+    f"execute if score #s casino matches {i + 1} run give {GANADOR} minecraft:enchanted_book[stored_enchantments={{{e}}}]"
+    for i, e in enumerate(LIBROS)] + _cas_aviso("¡3/3! Libro encantado", "aqua", "minecraft:block.enchantment_table.use", 1, "minecraft:enchant"))
+fn(C, "casino/premio/objeto", [f"execute store result score #s casino run random value 1..{len(OBJETOS)}"] + [
+    f"execute if score #s casino matches {i + 1} run give {GANADOR} {o}"
+    for i, o in enumerate(OBJETOS)] + _cas_aviso("2/3: objeto encantado", "aqua", "minecraft:block.enchantment_table.use", 0.8, "minecraft:enchant"))
+fn(C, "casino/premio/manzanas", [f"give {GANADOR} minecraft:golden_apple 5"] + _cas_aviso("¡3/3! 5 manzanas doradas", "gold", "minecraft:entity.player.levelup", 1, "minecraft:happy_villager"))
+fn(C, "casino/premio/manzanas_medio", [f"give {GANADOR} minecraft:golden_apple 2"] + _cas_aviso("2/3: 2 manzanas doradas", "gold", "minecraft:entity.player.levelup", 0.8, "minecraft:happy_villager"))
+fn(C, "casino/premio/totem", [f"give {GANADOR} minecraft:totem_of_undying 1"] + _cas_aviso("¡3/3! Tótem de la inmortalidad", "yellow", "minecraft:item.totem.use", 1, "minecraft:totem_of_undying") + [
+    f'tellraw @a [{PREFIX},{{selector:"{GANADOR}",color:"aqua"}},{{text:" ganó un Tótem en el Salón de la Fortuna.",color:"yellow"}}]'])
+fn(C, "casino/premio/diamante", [f"give {GANADOR} minecraft:diamond 1"] + _cas_aviso("2/3: un diamante", "aqua", "minecraft:entity.player.levelup", 1.3, "minecraft:wax_on"))
+fn(C, "casino/premio/notch", [
+    f"give {GANADOR} minecraft:enchanted_golden_apple 1",
+    f"give {GANADOR} minecraft:netherite_scrap 2",
+] + _cas_aviso("2/3 ÉPICO: manzana de Notch y fragmentos de netherita", "light_purple", "minecraft:ui.toast.challenge_complete", 1.2, "minecraft:totem_of_undying") + [
+    f'tellraw @a [{PREFIX},{{selector:"{GANADOR}",color:"aqua"}},{{text:" sacó 2/3 épico: manzana de Notch y fragmentos de netherita.",color:"light_purple"}}]'])
+fn(C, "casino/premio/nucleo", [give("nucleo", 1, GANADOR)] + _cas_aviso("¡¡3/3 ÉPICO!! Núcleo de Cobre Cargado", "gold", "minecraft:ui.toast.challenge_complete", 1, "minecraft:totem_of_undying") + [
+    "particle minecraft:firework ~ ~2 ~ 1 1 1 0.2 80",
+    "playsound minecraft:entity.firework_rocket.twinkle master @a[distance=..30] ~ ~ ~ 1 1",
+    f'title @a title {{text:"¡JACKPOT!",color:"gold",bold:true}}',
+    f'title @a subtitle [{{selector:"{GANADOR}",color:"aqua"}},{{text:" ganó un Núcleo",color:"gold"}}]',
+    f'tellraw @a [{PREFIX},{{selector:"{GANADOR}",color:"aqua"}},{{text:" ¡ganó un Núcleo de Cobre Cargado en el Salón de la Fortuna!",color:"gold"}}]'])
+
+# Cajero
+fn(C, "npc/cajero/aparecer", [
+    "kill @e[tag=topos_cajero,distance=..3]",
+    f'summon minecraft:villager ~ ~ ~ {{{NPC_BASE},CustomName:{txt("El Cajero", "#E0884A", bold=True)},'
+    'Tags:["topos_npc","topos_cajero"],'
+    'VillagerData:{type:"minecraft:plains",profession:"minecraft:cleric",level:5},'
+    "Offers:{Recipes:[" + trade('{id:"minecraft:diamond",count:1}', stack_snbt("ficha", 3)) + "]}}",
+    "team join topos_npc @e[tag=topos_cajero,distance=..1]",
+    "execute as @e[tag=topos_cajero,distance=..1] run tp @s ~ ~ ~ 180 0",
+    "particle minecraft:wax_on ~ ~1 ~ 0.5 1 0.5 0 20",
+])
+
+# Entidades de las tragamonedas (rodillos y palanca). Las pone el fin del Campamento o admin/casino/colocar.
+_cas_ent = ["kill @e[tag=topos_casino_ent]"]
+for _n, (_x0, _zb) in enumerate(CAMP.MAQUINAS, start=1):
+    _zf = _zb + 1
+    _cas_ent.append(f'execute at {CAMP_ORIGEN} run summon minecraft:interaction ~{_x0 + 3.5} ~1 ~{_zf + 0.5} '
+                    f'{{width:0.8f,height:0.8f,response:1b,Tags:["topos_casino_ent","topos_slot","topos_slot_{_n}"]}}')
+    for _i in range(3):
+        _cas_ent.append(
+            f'execute at {CAMP_ORIGEN} run summon minecraft:item_display ~{_x0 + _i + 0.5} ~1.5 ~{_zf + 0.45} '
+            f'{{item:{{id:"{SIMBOLOS[(_i + _n) % 6]}",count:1}},billboard:"vertical",'
+            'transformation:{left_rotation:[0f,0f,0f,1f],right_rotation:[0f,0f,0f,1f],translation:[0f,0f,0f],scale:[0.7f,0.7f,0.7f]},'
+            f'Tags:["topos_casino_ent","topos_rod","topos_r{_i + 1}","topos_slot_{_n}"]}}')
+    _cas_ent.append(f"scoreboard players set @e[tag=topos_slot_{_n}] casino_id {_n}")
+    _cas_ent.append(f"scoreboard players set @e[tag=topos_slot_{_n},type=minecraft:interaction] casino_t 0")
+_cas_ent += [
+    "tag @a remove topos_jugando",
+    "kill @e[tag=topos_cajero]",
+    "execute at @e[type=minecraft:marker,tag=topos_a_cajero,limit=1] run function topos:npc/cajero/aparecer",
+]
+fn(C, "casino/colocar", _cas_ent)
+fn(C, "admin/casino/colocar", [
+    f"execute unless entity {CAMP_ORIGEN} run return run " + msg("@s", "No encuentro el origen del Campamento: constrúyelo primero.", "red"),
+    "kill @e[type=minecraft:marker,tag=topos_a_cajero]",
+    f'execute at {CAMP_ORIGEN} run summon minecraft:marker ~{CAMP.ANCLAS["cajero"][0] + 0.5} ~0 ~{CAMP.ANCLAS["cajero"][2] + 0.5} {{Tags:["topos_ancla_camp","topos_a_cajero"]}}',
+    "function topos:casino/colocar",
+    msg("@s", "Tragamonedas y Cajero colocados.", "green"),
+])
+fn(C, "admin/casino/ir", [f'execute at {CAMP_ORIGEN} run tp @s ~{CAMP.CASINO[0] + 8} ~ ~{CAMP.CASINO[1]} 90 0'])
+
 # --- Protección del Campamento ---------------------------------------------------------
 # Dentro de las zonas protegidas, los jugadores en survival pasan a modo aventura: pueden abrir
 # cofres, usar mesas, dormir y hablar con los aldeanos, pero no romper ni poner bloques.
 # Al salir vuelven a survival. Creativo/espectador y quien tenga la etiqueta topos_admin no cambian.
 _CAMP_RADIOS = sorted({r for (_, _, _, r) in CAMP.ZONAS})
-tag_fn(C, "minecraft", "tick", ["topos:campamento/proteger"])
 js(C, "data/topos/tags/entity_type/camp_explosivos.json", {"values": [
     "minecraft:creeper", "minecraft:enderman", "minecraft:tnt", "minecraft:tnt_minecart", "minecraft:end_crystal",
     "minecraft:wither_skull", "minecraft:fireball", "minecraft:small_fireball"]})
