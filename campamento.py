@@ -1053,19 +1053,50 @@ def maquina_partes(x0, zb, f):
 
 
 def _maquina(m, x0, zb, f, luz):
-    """Tragamonedas de lujo (4 de ancho): mueble negro y oro, pantalla con 3 rodillos y marquesina de luz."""
+    """Tragamonedas de lujo (4 de ancho): mueble negro y oro, rodillos sobre fondo blanco, consola
+    inclinada, visera dorada, marquesina de luz con remate de cuarzo y una ficha de oro girando encima."""
     xl, zf, rodillos = maquina_partes(x0, zb, f)
+    atras = "north" if f == "south" else "south"
+    xa, xb = x0, x0 + 3
     for x in range(x0, x0 + 4):
+        lado = x in (xa, xb)
+        # Fila de atrás: gabinete
         m.set(x, 0, zb, "minecraft:polished_blackstone_bricks")
-        m.set(x, 1, zb, "minecraft:black_concrete" if x in rodillos else "minecraft:polished_blackstone_bricks")
-        m.set(x, 2, zb, "minecraft:gold_block" if x in (x0, x0 + 3) else "minecraft:black_concrete")
-        m.set(x, 3, zb, luz if x in (x0 + 1, x0 + 2) else "minecraft:gold_block")
-        m.set(x, 4, zb, "minecraft:quartz_slab[type=bottom]")
-        m.set(x, 0, zf, "minecraft:red_nether_bricks" if x in rodillos else "minecraft:chiseled_quartz_block")
-        m.set(x, 1, zf, "minecraft:air")
-        m.set(x, 2, zf, "minecraft:gold_block" if x in rodillos else "minecraft:quartz_pillar[axis=y]")
+        m.set(x, 1, zb, "minecraft:smooth_quartz" if x in rodillos else "minecraft:polished_blackstone_bricks")
+        m.set(x, 2, zb, "minecraft:gold_block" if lado else "minecraft:black_concrete")
+        m.set(x, 3, zb, "minecraft:gold_block" if lado else luz)
+        m.set(x, 4, zb, f"minecraft:quartz_stairs[facing={'east' if x == xa else 'west'},half=bottom]" if lado
+              else "minecraft:chiseled_quartz_block")
+        # Fila de adelante: consola inclinada, hueco de los rodillos y visera
+        if x in rodillos:
+            m.set(x, 0, zf, f"minecraft:polished_blackstone_brick_stairs[facing={atras},half=bottom]")
+            m.set(x, 1, zf, "minecraft:air")
+            m.set(x, 2, zf, f"minecraft:smooth_quartz_stairs[facing={atras},half=top]")
+        else:
+            m.set(x, 0, zf, "minecraft:chiseled_quartz_block")
+            m.set(x, 2, zf, "minecraft:gold_block")
+        m.set(x, 3, zf, "minecraft:air")
+    # Remate: lámparas de varilla a los lados de la ficha
+    m.set(x0 + 1, 5, zb, "minecraft:end_rod[facing=up]")
+    m.set(x0 + 2, 5, zb, "minecraft:end_rod[facing=up]")
     m.set(xl, 1, zf, f"minecraft:lever[face=wall,facing={f},powered=false]")
     m.cartel(rodillos[1], 3, zf, f"minecraft:dark_oak_wall_sign[facing={f}]", ["", "★ 1 ficha ★", "", ""], color="yellow", glow=True)
+
+
+# Basureros: tolvas (se abren o se les tira la basura encima). Cada segundo se vacían (marcadores topos_basurero).
+BASUREROS = [(6, -6), (-6, 6), (-3, 14), (-4, 25), (-11, -7), (-13, 8), (-9, 36), (-9, 46), (-26, 44)]
+
+
+def _basureros(m):
+    m.basureros = []
+    for x, z in BASUREROS:
+        y = 0 if (CASINO_CAJA[0] <= x <= CASINO_CAJA[1] and CASINO_CAJA[2] <= z <= CASINO_CAJA[3]) else m.suelo(x, z) + 1
+        m.set(x, y, z, "minecraft:air")
+        m.set(x, y + 1, z, "minecraft:air")
+        m.cmd(y + 0.5, f'setblock ~{x} ~{y} ~{z} minecraft:hopper[facing=down,enabled=true]'
+                       '{CustomName:{text:"Basurero",color:"dark_green"}}')
+        m.ocup[x + RT, z + RT] = True
+        m.basureros.append((x, y, z))
 
 
 def _casino(m):
@@ -1340,13 +1371,18 @@ def modelo():
     _mirador(m)
     _cartel_llegada(m)
     _casino(m)
+    _basureros(m)
     _faroles(m)
     _vegetacion(m)
     return m
 
 
+BASUREROS_XYZ = []   # lo llena construir() (alturas reales de los basureros)
+
+
 def construir(max_cmds=900, max_vol=250000):
     m = modelo()
+    BASUREROS_XYZ[:] = m.basureros
     pasos = []
     # 1) bajo el modelo: tapar cuevas, agua y lava poco profundas (solo dentro del disco)
     base = []
