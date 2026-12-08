@@ -144,6 +144,33 @@ def test_noche_de_marea():
     assert "#mn_hecha topos 0" in fun("topos_semana2", "semana2/al_cambiar_dia")
 
 
+# --- Task 6b: Marea viva ------------------------------------------------------
+def test_marea_viva():
+    r = fun("topos_semana2", "marea_viva/revisar")
+    assert "unless score #dia topos matches 9.." in r.splitlines()[0]
+    a = fun("topos_semana2", "marea_viva/abrir")
+    assert "topos_a_remolino" in a and "#mv_ultima" in a
+    assert "tellraw @a" in a and "Marea viva" in a
+    c = fun("topos_semana2", "marea_viva/almeja/clic")
+    assert "scoreboard players add #perlas_total topos" in c
+    g = fun("topos_semana2", "marea_viva/gigante/clic")
+    assert "topos_mv_g1" in g and "topos_mv_g2" in g  # dos jugadores en menos de 1 s
+    e = fun("topos_semana2", "marea_viva/espejo")
+    assert "topos_perlas" in e and "#perlas_total" in e
+    assert "kill @e[tag=topos_mv_almeja]" in fun("topos_semana2", "marea_viva/cerrar")
+    assert "topos_a_remolino" in fun("topos_core", "admin/ancla/remolino")
+
+
+def test_marea_viva_doble_en_noche_de_marea():
+    c = fun("topos_semana2", "marea_viva/almeja/clic")
+    assert "if score #mn_activa topos matches 1 run scoreboard players add #perlas_total topos" in c
+
+
+def test_marea_viva_se_apaga_antes_del_9():
+    assert "unless score #dia topos matches 9.. if score #mv_activa topos matches 1 run function topos:marea_viva/cerrar" in \
+        fun("topos_semana2", "semana2/al_cambiar_dia")
+
+
 def main():
     filtro = sys.argv[1] if len(sys.argv) > 1 else ""
     pruebas = [(n, f) for n, f in sorted(globals().items()) if n.startswith("test_") and filtro in n]
@@ -155,7 +182,7 @@ def main():
         except Exception:
             fallas += 1
             print(f"FAIL {nombre}")
-            traceback.print_exc(limit=1)
+            traceback.print_exc(limit=-1)
     print(f"{len(pruebas) - fallas}/{len(pruebas)} pasaron")
     sys.exit(1 if fallas else 0)
 

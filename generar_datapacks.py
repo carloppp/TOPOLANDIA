@@ -16,7 +16,7 @@ import sys
 import zipfile
 
 FORMATO = 121
-VERSION = "0.10.5"
+VERSION = "0.10.6"
 
 PACKS = {}
 
@@ -363,6 +363,24 @@ for a, desc in ANCLAS.items():
         msg("@s", f"Ancla '{a}' colocada aquí.", "green"),
         "particle minecraft:happy_villager ~ ~1 ~ 0.3 0.5 0.3 0 20",
     ])
+# Semana 2 (v0.10.6): anclas de remolino de la Marea viva. Se pueden poner varias (4 a 6), en la superficie
+# de agua de al menos ~6 de profundidad (mar o pantano). Cada una lleva un número para no repetir la anterior.
+fn(C, "admin/ancla/remolino", [
+    "scoreboard objectives add topos_id dummy",
+    "execute if entity @e[type=minecraft:marker,tag=topos_a_remolino,distance=..8] run return run "
+    + msg("@s", "Ya hay un remolino a menos de 8 bloques. Usa /function topos:admin/ancla/quitar_remolino para quitarlo.", "red"),
+    "execute align xz positioned ~0.5 ~ ~0.5 run summon minecraft:marker ~ ~ ~ {Tags:[\"topos_ancla\",\"topos_a_remolino\",\"topos_mv_nuevo\"]}",
+    "scoreboard players add #mv_n topos 1",
+    "scoreboard players operation @e[type=minecraft:marker,tag=topos_mv_nuevo] topos_id = #mv_n topos",
+    "tag @e[type=minecraft:marker,tag=topos_mv_nuevo] remove topos_mv_nuevo",
+    "execute store result score #n topos if entity @e[type=minecraft:marker,tag=topos_a_remolino]",
+    'tellraw @s [{text:"[TOPOS] ",color:"gold"},{text:"Remolino colocado. Van ",color:"green"},{score:{name:"#n",objective:"topos"},color:"aqua"},{text:" (lo ideal: 4 a 6).",color:"green"}]',
+    "particle minecraft:bubble_column_up ~ ~ ~ 0.5 1 0.5 0.1 40",
+])
+fn(C, "admin/ancla/quitar_remolino", [
+    "kill @e[type=minecraft:marker,tag=topos_a_remolino,distance=..8,sort=nearest,limit=1]",
+    msg("@s", "Remolino más cercano quitado (si había uno a menos de 8 bloques).", "green"),
+])
 fn(C, "admin/ancla/trampa", [
     "# Trampa de grava: puedes poner varias. Se dispara a 1,5 bloques y se rearma en 2 minutos.",
     'summon minecraft:marker ~ ~ ~ {Tags:["topos_ancla","topos_trampa"]}',
@@ -3351,6 +3369,199 @@ fn(S2, "marea_noche/llevar", [
     "particle minecraft:splash ~ ~1 ~ 0.3 0.6 0.3 0 20",
     "kill @s",
 ])
+
+# --- Marea viva (v0.10.6): el farmeo de Perlas. Cada noche desde el día 9 se abre un remolino en una de las
+# anclas; en el fondo hay 3 almejas (1 Perla) y 1 gigante (2 Perlas, dos jugadores a la vez). Doble en la Noche
+# de Marea. Espejo del grupo: cada Perla que se abre le llega a cada jugador (también a los desconectados al volver).
+tag_fn(S2, "minecraft", "tick", ["topos:marea_viva/tick"])
+js(S2, "data/topos/tags/block/mv_pasable.json", {"values": [f"minecraft:{b}" for b in (
+    "water", "air", "seagrass", "tall_seagrass", "kelp", "kelp_plant", "bubble_column", "lily_pad")]})
+S2_LOAD += [
+    "scoreboard objectives add topos_perlas dummy",
+    "scoreboard objectives add topos_id dummy",
+    "execute unless score #perlas_total topos matches 0.. run scoreboard players set #perlas_total topos 0",
+    'bossbar add topos:mareaviva {text:"Marea viva"}',
+    "bossbar set topos:mareaviva color blue",
+]
+S2_SEGUNDO += ["function topos:marea_viva/revisar", "function topos:marea_viva/espejo"]
+S2_DIA += ["execute unless score #dia topos matches 9.. if score #mv_activa topos matches 1 run function topos:marea_viva/cerrar"]
+_MV = "@e[type=minecraft:marker,tag=topos_mv_elegido,limit=1]"
+fn(S2, "marea_viva/revisar", [
+    "execute unless score #dia topos matches 9.. run return 0",
+    "execute if score #mv_activa topos matches 1 run return run function topos:marea_viva/durante",
+    "# De día se rearma para la noche siguiente",
+    "execute if score #hora ls matches ..12000 run scoreboard players set #mv_noche topos 0",
+    "execute if score #mv_noche topos matches 1 run return 0",
+    "execute if score #hora ls matches 12200..12900 run function topos:marea_viva/abrir",
+])
+fn(S2, "marea_viva/abrir", [
+    "scoreboard players set #mv_noche topos 1",
+    "execute unless entity @e[type=minecraft:marker,tag=topos_a_remolino] run return run "
+    'tellraw @a[gamemode=creative] [{text:"[TOPOS] ",color:"gold"},{text:"Marea viva sin remolinos: pon 4 a 6 con /function topos:admin/ancla/remolino",color:"red"}]',
+    "tag @e[type=minecraft:marker,tag=topos_a_remolino] remove topos_mv_elegido",
+    "# Al azar, distinto del anterior si hay más de uno",
+    "execute as @e[type=minecraft:marker,tag=topos_a_remolino,sort=random] unless score @s topos_id = #mv_ultima topos run return run tag @s add topos_mv_elegido",
+    f"execute unless entity {_MV} run tag @e[type=minecraft:marker,tag=topos_a_remolino,limit=1] add topos_mv_elegido",
+    f"scoreboard players operation #mv_ultima topos = {_MV} topos_id",
+    f"execute store result score #mv_x topos run data get entity {_MV} Pos[0]",
+    f"execute store result score #mv_z topos run data get entity {_MV} Pos[2]",
+    "scoreboard players set #mv_activa topos 1",
+    "scoreboard players set #mv_marea topos 0",
+    "scoreboard players set #mv_puestas topos 0",
+    f"execute at {_MV} run function topos:marea_viva/poner_todo",
+    'tellraw @a [{text:"🌊 ¡Marea viva! ",color:"dark_aqua",bold:true},{text:"Se abrió un remolino en X ",color:"aqua"},'
+    '{score:{name:"#mv_x",objective:"topos"},color:"gold"},{text:"  Z ",color:"aqua"},{score:{name:"#mv_z",objective:"topos"},color:"gold"},'
+    '{text:". En el fondo hay almejas con Perlas.",color:"aqua"}]',
+    "execute as @a at @s run playsound minecraft:block.bubble_column.whirlpool_inside master @s ~ ~ ~ 1 0.7",
+    "bossbar set topos:mareaviva players @a",
+    "bossbar set topos:mareaviva visible true",
+    "function topos:marea_viva/barra",
+])
+fn(S2, "marea_viva/poner_todo", [
+    "# 3 almejas y 1 gigante alrededor del ancla; cada una prueba hasta 2 lugares",
+    "execute positioned ~4 ~ ~1 run function topos:marea_viva/almeja/probar",
+    "execute positioned ~-3 ~ ~4 run function topos:marea_viva/almeja/probar",
+    "execute positioned ~-2 ~ ~-5 run function topos:marea_viva/almeja/probar",
+    "execute if score #mv_puestas topos matches ..2 positioned ~6 ~ ~-3 run function topos:marea_viva/almeja/probar",
+    "execute if score #mv_puestas topos matches ..2 positioned ~-6 ~ ~ run function topos:marea_viva/almeja/probar",
+    "scoreboard players set #mv_gigante topos 1",
+    "scoreboard players set #mv_prof topos 0",
+    "function topos:marea_viva/fondo",
+    "execute unless score #mv_gigante topos matches 2 positioned ~2 ~ ~-2 run function topos:marea_viva/almeja/probar_gigante",
+    "scoreboard players set #mv_gigante topos 0",
+    "# Peligro: ahogados rondando el remolino (más en la Noche de Marea)",
+    "execute store result score #n topos if entity @e[type=minecraft:drowned,tag=topos_mv_mob]",
+    "execute if score #n topos matches ..3 run function topos:marea_viva/ahogados",
+    "execute if score #mn_activa topos matches 1 if score #n topos matches ..7 run function topos:marea_viva/ahogados",
+])
+fn(S2, "marea_viva/almeja/probar", [
+    "scoreboard players set #mv_prof topos 0",
+    "function topos:marea_viva/fondo",
+])
+fn(S2, "marea_viva/almeja/probar_gigante", [
+    "scoreboard players set #mv_gigante topos 1",
+    "scoreboard players set #mv_prof topos 0",
+    "function topos:marea_viva/fondo",
+])
+fn(S2, "marea_viva/fondo", [
+    "# Baja desde la superficie hasta el primer bloque sólido (tope de 24); si no lo encuentra, no pone nada",
+    "scoreboard players add #mv_prof topos 1",
+    "execute if score #mv_prof topos matches 25.. run return 0",
+    "execute if block ~ ~-1 ~ #topos:mv_pasable positioned ~ ~-1 ~ run return run function topos:marea_viva/fondo",
+    "execute unless block ~ ~ ~ minecraft:water run return 0",
+    "execute if score #mv_gigante topos matches 1 run return run function topos:marea_viva/gigante/poner",
+    "function topos:marea_viva/almeja/poner",
+])
+_DISPLAY = ('summon minecraft:item_display ~ ~0.4 ~ {{item:{{id:"minecraft:nautilus_shell",count:1}},Glowing:1b,'
+            'glow_color_override:{color},brightness:{{sky:15,block:15}},'
+            'transformation:{{left_rotation:[0f,0f,0f,1f],right_rotation:[0f,0f,0f,1f],translation:[0f,0f,0f],scale:[{s}f,{s}f,{s}f]}},'
+            'Tags:["topos_mv_almeja","topos_mv_display"]}}')
+fn(S2, "marea_viva/almeja/poner", [
+    "execute align xz positioned ~0.5 ~ ~0.5 run " + _DISPLAY.format(color=4176815, s=1.4),
+    'execute align xz positioned ~0.5 ~ ~0.5 run summon minecraft:interaction ~ ~ ~ {width:1.2f,height:1.2f,response:1b,Tags:["topos_mv_almeja","topos_mv_chica"]}',
+    "scoreboard players add #mv_puestas topos 1",
+    "particle minecraft:bubble_column_up ~ ~ ~ 0.3 0.6 0.3 0.05 20",
+])
+fn(S2, "marea_viva/gigante/poner", [
+    "scoreboard players set #mv_gigante topos 2",
+    "execute align xz positioned ~0.5 ~ ~0.5 run " + _DISPLAY.format(color=16766720, s=2.6),
+    'execute align xz positioned ~0.5 ~ ~0.5 run summon minecraft:interaction ~ ~ ~ {width:2f,height:1.8f,response:1b,Tags:["topos_mv_almeja","topos_mv_gigante"]}',
+])
+fn(S2, "marea_viva/ahogados", [
+    'summon minecraft:drowned ~3 ~-2 ~3 {Tags:["topos_visto","topos_mv_mob"]}',
+    'summon minecraft:drowned ~-3 ~-2 ~-3 {Tags:["topos_visto","topos_mv_mob"]}',
+    'summon minecraft:drowned ~4 ~-2 ~-4 {Tags:["topos_visto","topos_mv_mob"]}',
+    'summon minecraft:drowned ~-4 ~-2 ~4 {Tags:["topos_visto","topos_mv_mob"]}',
+])
+fn(S2, "marea_viva/durante", [
+    "execute if score #hora ls matches 23000.. run return run function topos:marea_viva/cerrar",
+    "execute if score #hora ls matches ..12000 run return run function topos:marea_viva/cerrar",
+    f"execute at {_MV} run particle minecraft:splash ~ ~0.2 ~ 2.5 0.1 2.5 0.2 80",
+    f"execute at {_MV} run particle minecraft:bubble_pop ~ ~0.2 ~ 2 0.1 2 0.05 40",
+    "execute at @e[type=minecraft:item_display,tag=topos_mv_display] run particle minecraft:bubble_column_up ~ ~ ~ 0.2 0.4 0.2 0.05 6",
+])
+fn(S2, "marea_viva/tick", [
+    "execute unless score #mv_activa topos matches 1 run return 0",
+    "execute as @e[type=minecraft:interaction,tag=topos_mv_chica] if data entity @s interaction run function topos:marea_viva/almeja/clic",
+    "execute as @e[type=minecraft:interaction,tag=topos_mv_gigante] if data entity @s interaction run function topos:marea_viva/gigante/clic",
+])
+_SUMAR = ["scoreboard players add #perlas_total topos {n}",
+          "scoreboard players add #mv_marea topos {n}",
+          "execute if score #mn_activa topos matches 1 run scoreboard players add #perlas_total topos {n}",
+          "execute if score #mn_activa topos matches 1 run scoreboard players add #mv_marea topos {n}",
+          "scoreboard players set #mv_gana topos {n}",
+          "execute if score #mn_activa topos matches 1 run scoreboard players set #mv_gana topos {n2}"]
+fn(S2, "marea_viva/almeja/clic", [
+    "tag @a remove topos_mv_quien",
+    "execute on target run tag @s add topos_mv_quien",
+    *[l.format(n=1, n2=2) for l in _SUMAR],
+    'tellraw @a [{selector:"@a[tag=topos_mv_quien,limit=1]",color:"aqua"},{text:" abrió una almeja: +",color:"dark_aqua"},'
+    '{score:{name:"#mv_gana",objective:"topos"},color:"gold"},{text:" Perla para todos",color:"dark_aqua"}]',
+    "execute at @s run playsound minecraft:entity.player.levelup master @a[distance=..24] ~ ~ ~ 0.6 1.6",
+    "execute at @s run particle minecraft:glow ~ ~0.6 ~ 0.4 0.4 0.4 0 30",
+    "execute at @s run kill @e[type=minecraft:item_display,tag=topos_mv_display,distance=..0.8]",
+    "function topos:marea_viva/barra",
+    "kill @s",
+])
+fn(S2, "marea_viva/gigante/clic", [
+    "# Se abre solo si dos jugadores distintos le dan clic con menos de 1 s (20 ticks) de diferencia",
+    "tag @a remove topos_mv_quien",
+    "execute on target run tag @s add topos_mv_quien",
+    "data remove entity @s interaction",
+    "execute store result score #ahora topos run time query gametime",
+    "scoreboard players operation #dif topos = #ahora topos",
+    "scoreboard players operation #dif topos -= #mv_g_t topos",
+    "execute if entity @a[tag=topos_mv_quien,tag=topos_mv_g1] run return run scoreboard players operation #mv_g_t topos = #ahora topos",
+    "execute if entity @a[tag=topos_mv_g1] if score #dif topos matches ..20 run tag @a[tag=topos_mv_quien] add topos_mv_g2",
+    "execute if entity @a[tag=topos_mv_g2] run return run function topos:marea_viva/gigante/abrir",
+    "tag @a remove topos_mv_g1",
+    "tag @a[tag=topos_mv_quien] add topos_mv_g1",
+    "scoreboard players operation #mv_g_t topos = #ahora topos",
+    'title @a[tag=topos_mv_quien] actionbar {text:"Es muy pesada: ¡que otro le dé clic al mismo tiempo!",color:"gold"}',
+])
+fn(S2, "marea_viva/gigante/abrir", [
+    *[l.format(n=2, n2=4) for l in _SUMAR],
+    'tellraw @a [{selector:"@a[tag=topos_mv_g1,limit=1]",color:"aqua"},{text:" y ",color:"dark_aqua"},{selector:"@a[tag=topos_mv_g2,limit=1]",color:"aqua"},'
+    '{text:" abrieron la almeja gigante: +",color:"dark_aqua"},{score:{name:"#mv_gana",objective:"topos"},color:"gold"},{text:" Perlas para todos",color:"dark_aqua"}]',
+    "execute at @s run playsound minecraft:ui.toast.challenge_complete master @a[distance=..24] ~ ~ ~ 0.8 1.2",
+    "execute at @s run particle minecraft:glow ~ ~1 ~ 0.8 0.8 0.8 0 60",
+    "execute at @s run kill @e[type=minecraft:item_display,tag=topos_mv_display,distance=..0.8]",
+    "tag @a remove topos_mv_g1",
+    "tag @a remove topos_mv_g2",
+    "function topos:marea_viva/barra",
+    "kill @s",
+])
+fn(S2, "marea_viva/barra", [
+    'bossbar set topos:mareaviva name [{text:"Marea viva: ",color:"dark_aqua"},{score:{name:"#mv_marea",objective:"topos"},color:"gold"},{text:" Perlas",color:"dark_aqua"}]',
+])
+fn(S2, "marea_viva/espejo", [
+    "# Cada Perla abierta le llega a cada jugador: a quien tenga menos se le da la diferencia",
+    "execute as @a unless score @s topos_perlas matches 0.. run scoreboard players set @s topos_perlas 0",
+    "execute as @a unless score @s topos_perlas >= #perlas_total topos run function topos:marea_viva/dar",
+])
+fn(S2, "marea_viva/dar", [
+    "scoreboard players operation #n topos = #perlas_total topos",
+    "scoreboard players operation #n topos -= @s topos_perlas",
+    "execute store result storage topos:tmp n int 1 run scoreboard players get #n topos",
+    "function topos:marea_viva/dar_n with storage topos:tmp",
+    "scoreboard players operation @s topos_perlas = #perlas_total topos",
+    'tellraw @s [{text:"+",color:"dark_aqua"},{score:{name:"#n",objective:"topos"},color:"gold"},{text:" Perla Abisal (Marea viva del grupo)",color:"dark_aqua"}]',
+])
+fn(S2, "marea_viva/dar_n", ["$" + give("perla_abisal", "$(n)")])
+fn(S2, "marea_viva/cerrar", [
+    "scoreboard players set #mv_activa topos 0",
+    "kill @e[tag=topos_mv_almeja]",
+    "execute as @e[tag=topos_mv_mob] at @s unless entity @a[distance=..24] run function topos:marea_noche/llevar",
+    "tag @e[type=minecraft:marker,tag=topos_a_remolino] remove topos_mv_elegido",
+    "tag @a remove topos_mv_g1",
+    "bossbar set topos:mareaviva visible false",
+    'tellraw @a {text:"La Marea viva baja. Las almejas que quedaban se fueron con el agua.",color:"dark_aqua",italic:true}',
+])
+fn(S2, "admin/marea_viva/abrir", [
+    "execute if score #mv_activa topos matches 1 run function topos:marea_viva/cerrar",
+    "function topos:marea_viva/abrir",
+])
+fn(S2, "admin/marea_viva/cerrar", ["function topos:marea_viva/cerrar"])
 
 # (aquí van las secciones de la semana 2; al final, _cerrar_semana2() escribe load/segundo/al_cambiar_dia)
 
