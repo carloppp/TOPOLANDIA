@@ -21,7 +21,7 @@ import numpy as np
 RT = 60              # radio total de la obra (121x121)
 RC = 30              # radio de la empalizada
 SPAWN = (0, 0, 22)
-ANCLAS = {"cartografo": (14, 0, -14), "calderero": (-11, 0, -11), "cajero": (-31, 0, 40), "buzon": (17, 0, -17)}
+ANCLAS = {"cartografo": (14, 0, -14), "calderero": (-11, 0, -11), "cajero": (-31, 0, 40), "buzon": (13, 0, -15)}
 YMIN, YMAX = -6, 40
 
 _rng = random.Random(1412)
@@ -768,11 +768,11 @@ def _tablon(m):
 
 
 def _buzon(m):
-    """Cofre del Diario (v0.9.13): cofre que brilla en la Torre del Cartógrafo, al fondo frente a la puerta,
-    junto a la mesa de mapas y el atril. El brillo (contorno dorado, partículas) lo ponen las entidades de buzon/aparecer."""
+    """Cofre del Diario (v0.9.13): cofre que brilla en la Torre del Cartógrafo, a la izquierda del Cartógrafo (vista desde la puerta), de frente a la entrada.
+    El brillo (contorno dorado, partículas) lo ponen las entidades de buzon/aparecer."""
     x, z = ANCLAS["buzon"][0], ANCLAS["buzon"][2]
     m.set(x, -1, z, "minecraft:waxed_cut_copper", marcar=False)
-    m.set(x, 0, z, "minecraft:chest[facing=west]")
+    m.set(x, 0, z, "minecraft:chest[facing=south]")
     m.set(x, 1, z, "minecraft:light[level=13]")
 
 
