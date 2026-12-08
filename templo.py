@@ -22,8 +22,12 @@ A_CX, A_CZ, A_PISO, A_ALTO, A_R = 0, 34, -52, 22, 22
 A_AGUA = -38                                   # última capa de agua del Atrio (arriba queda aire)
 ATRIO = (A_CX - A_R, A_PISO, A_CZ - A_R, A_CX + A_R, A_PISO + A_ALTO, A_CZ + A_R)
 POZO = (0, 22)                                 # (x, z) del pozo de bajada al Atrio
-# Marea: de arriba abajo; cubren toda la hondonada (solo llenan aire, la roca no cambia)
-MAREA = [(-24, y - 2, -22, 24, y, 12) for y in (-1, -4, -7)]
+# Marea: de arriba abajo, tres capas de la hondonada (la de abajo llega al fondo, y=-10). MAREA son los límites
+# de cada capa; el agua se pone solo en el aire esculpido de la hondonada (marea_cajas), nunca en el pantano.
+_CAPAS = [(-3, -1), (-6, -4), (-10, -7)]
+MAREA = [(-24, a, -22, 24, b, 14) for (a, b) in _CAPAS]
+# Sello de la puerta del frontón: prismarina mientras quede marea (así el agua no baja por la bajada)
+SELLO = (-3, HOND_FONDO, 9, 3, HOND_FONDO + 7, 9)
 # Reja: plano de barras en el túnel del fondo sur del Atrio
 REJA_Z = 60
 REJA = (-6, A_PISO, REJA_Z, 6, A_PISO + 8, REJA_Z)
@@ -221,3 +225,18 @@ def pasos():
 
 def rejilla():
     return _r or construir()
+
+
+def marea_cajas():
+    """Por capa (de arriba abajo): cajas (x1, y1, z1, x2, y2, z2) que cubren solo el aire de la hondonada."""
+    import numpy as np
+    r = rejilla()
+    xs = (np.arange(r.NX) - r.OX)[:, None, None]
+    ys = (np.arange(r.NY) - r.OY)[None, :, None]
+    zs = (np.arange(r.NZ) - r.OZ)[None, None, :]
+    base = (r.W == r.AIRE) & r.AIRE_C & (zs <= 14) & ~((np.abs(xs) <= 3) & (zs >= 9))
+    out = []
+    for (a, b) in _CAPAS:
+        cajas = r._mallado(base & (ys >= a) & (ys <= b))
+        out.append([(i - r.OX, j - r.OY, k - r.OZ, i2 - r.OX, j2 - r.OY, k2 - r.OZ) for (i, j, k, i2, j2, k2) in cajas])
+    return out

@@ -298,6 +298,50 @@ def test_marea_viva_busca_agua_honda_cerca_de_un_jugador():
     assert "marea_viva/buscar/paso" in fun("topos_semana2", "marea_viva/revisar")
 
 
+# --- Revisión final ---------------------------------------------------------
+def test_revision_perla_no_colocable():
+    assert "structure_void" not in "".join(G.PACKS["topos_core"].values())
+    assert "structure_void" not in "".join(G.PACKS["topos_semana2"].values())
+
+
+def test_revision_marea_solo_en_la_hondonada():
+    import templo as T
+    m = fun("topos_semana2", "templo/marea/aplicar")
+    r = T.rejilla()
+    for linea in m.splitlines():
+        if " fill " not in linea:
+            continue
+        x1, y1, z1, x2, y2, z2 = (int(v.lstrip("~") or 0) for v in linea.split(" fill ")[1].split()[:6])
+        for x in range(x1, x2 + 1):
+            for y in range(y1, y2 + 1):
+                for z in range(z1, z2 + 1):
+                    if not (-3 <= x <= 3 and z == 9):       # el sello de la puerta
+                        assert r.AIRE_C[x + r.OX, y + r.OY, z + r.OZ], (linea, x, y, z)
+    assert any("~-10" in l for l in m.splitlines() if " fill " in l)          # el fondo de la hondonada también
+    assert "prismarine_bricks" in m and "matches 3.." in m                     # sello de la puerta del frontón
+
+
+def test_revision_almejas_viejas_no_pagan():
+    t = fun("topos_semana2", "marea_viva/tick")
+    assert "unless score @s topos_mv_id = #mv_id topos" in t.splitlines()[1]
+    assert "scoreboard players add #mv_id topos 1" in fun("topos_semana2", "marea_viva/abrir_aqui")
+
+
+def test_revision_ancla_de_foco_cargada():
+    fin = fun("topos_semana2", "foco_raices/construir/fin")
+    assert "forceload add ~ ~" in fin
+    a = fun("topos_semana2", "admin/construir/foco_raices")
+    assert "if score #foco_raices_lista topos matches 1 unless entity" in a
+    assert "scoreboard players set #foco_raices_lista topos 0" in fun("topos_semana2", "admin/foco/raices/aqui")
+
+
+def test_revision_pocion_del_botin():
+    import json
+    t = json.loads(G.PACKS["topos_semana2"]["data/topos/loot_table/templo/t1.json"])
+    pociones = [e for p in t["pools"] for e in p["entries"] if e.get("name") == "minecraft:potion"]
+    assert pociones and all(e.get("modifier", {}).get("type") == "minecraft:set_potion" for e in pociones)
+
+
 def main():
     filtro = sys.argv[1] if len(sys.argv) > 1 else ""
     pruebas = [(n, f) for n, f in sorted(globals().items()) if n.startswith("test_") and filtro in n]

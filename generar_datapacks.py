@@ -16,7 +16,7 @@ import sys
 import zipfile
 
 FORMATO = 121
-VERSION = "0.10.11"
+VERSION = "0.10.12"
 
 PACKS = {}
 
@@ -88,7 +88,7 @@ item("nucleo", "minecraft:structure_block", {
     "minecraft:rarity": '"rare"',
 })
 # Semana 2 (v0.10.2): base que no se puede fabricar ni colocar en survival, como el Engranaje
-item("perla_abisal", "minecraft:structure_void", {
+item("perla_abisal", "minecraft:command_block", {
     "minecraft:item_model": '"minecraft:heart_of_the_sea"',
     "minecraft:item_name": txt("Perla Abisal", "#3FB8AF"),
     "minecraft:lore": lore(("Sale de las almejas de la Marea viva.", "gray"),
@@ -2426,7 +2426,7 @@ def libro(ench, lvl, w):
 
 def custom(key, w, color, nombre):
     base = {"engranaje": "minecraft:jigsaw", "nucleo": "minecraft:structure_block",
-            "perla_abisal": "minecraft:structure_void"}[key]
+            "perla_abisal": "minecraft:command_block"}[key]
     modelo = {"engranaje": "minecraft:copper_nugget", "nucleo": "minecraft:echo_shard",
               "perla_abisal": "minecraft:heart_of_the_sea"}[key]
     return {"type": "minecraft:item", "name": base, "weight": w, "modifier": {
@@ -3395,6 +3395,8 @@ js(S2, "data/topos/tags/block/mv_pasable.json", {"values": [f"minecraft:{b}" for
 S2_LOAD += [
     "scoreboard objectives add topos_perlas dummy",
     "execute unless score #mv_buscar topos matches 0.. run scoreboard players set #mv_buscar topos 0",
+    "scoreboard objectives add topos_mv_id dummy",
+    "execute unless score #mv_id topos matches 0.. run scoreboard players set #mv_id topos 0",
     "execute unless score #perlas_total topos matches 0.. run scoreboard players set #perlas_total topos 0",
     'bossbar add topos:mareaviva {text:"Marea viva"}',
     "bossbar set topos:mareaviva color blue",
@@ -3465,6 +3467,9 @@ fn(S2, "marea_viva/buscar/hallado", [
     f"execute at {_MV} run function topos:marea_viva/abrir_aqui",
 ])
 fn(S2, "marea_viva/abrir_aqui", [
+    "# Cada marea tiene su número: las almejas de mareas viejas (en chunks que no se cargaron al cerrar) no pagan",
+    "kill @e[tag=topos_mv_almeja]",
+    "scoreboard players add #mv_id topos 1",
     f"execute store result score #mv_x topos run data get entity {_MV} Pos[0]",
     f"execute store result score #mv_z topos run data get entity {_MV} Pos[2]",
     "scoreboard players set #mv_activa topos 1",
@@ -3521,6 +3526,7 @@ _DISPLAY = ('summon minecraft:item_display ~ ~0.4 ~ {{item:{{id:"minecraft:nauti
 fn(S2, "marea_viva/almeja/poner", [
     "execute align xz positioned ~0.5 ~ ~0.5 run " + _DISPLAY.format(color=4176815, s=1.4),
     'execute align xz positioned ~0.5 ~ ~0.5 run summon minecraft:interaction ~ ~ ~ {width:1.2f,height:1.2f,response:1b,Tags:["topos_mv_almeja","topos_mv_chica"]}',
+    "scoreboard players operation @e[tag=topos_mv_almeja,distance=..1.5] topos_mv_id = #mv_id topos",
     "scoreboard players add #mv_puestas topos 1",
     "particle minecraft:bubble_column_up ~ ~ ~ 0.3 0.6 0.3 0.05 20",
 ])
@@ -3528,6 +3534,7 @@ fn(S2, "marea_viva/gigante/poner", [
     "scoreboard players set #mv_gigante topos 2",
     "execute align xz positioned ~0.5 ~ ~0.5 run " + _DISPLAY.format(color=16766720, s=2.6),
     'execute align xz positioned ~0.5 ~ ~0.5 run summon minecraft:interaction ~ ~ ~ {width:2f,height:1.8f,response:1b,Tags:["topos_mv_almeja","topos_mv_gigante"]}',
+    "scoreboard players operation @e[tag=topos_mv_almeja,distance=..1.5] topos_mv_id = #mv_id topos",
 ])
 fn(S2, "marea_viva/ahogados", [
     'summon minecraft:drowned ~3 ~-2 ~3 {Tags:["topos_visto","topos_mv_mob"]}',
@@ -3544,6 +3551,7 @@ fn(S2, "marea_viva/durante", [
 ])
 fn(S2, "marea_viva/tick", [
     "execute unless score #mv_activa topos matches 1 run return 0",
+    "execute as @e[tag=topos_mv_almeja] unless score @s topos_mv_id = #mv_id topos run kill @s",
     "execute as @e[type=minecraft:interaction,tag=topos_mv_chica] if data entity @s interaction run function topos:marea_viva/almeja/clic",
     "execute as @e[type=minecraft:interaction,tag=topos_mv_gigante] if data entity @s interaction run function topos:marea_viva/gigante/clic",
 ])
@@ -3682,6 +3690,8 @@ def obra(nombre, pasos, caja, ancla_tag, pack, al_terminar, costura=None, arbol=
     fn(pack, f"admin/construir/{nombre}", [
         f"# Construye {titulo} en su ancla ({ancla_tag}); si no hay, en tus pies.",
         "execute if score #obra topos matches 1 run return run " + msg("@s", "Ya hay una obra en curso. Espera a que termine.", "red"),
+        f"execute if score #{nombre}_lista topos matches 1 unless entity {org} run return run "
+        + msg("@s", f"{titulo} ya está construida pero su ancla no está cargada. Acércate, o usa el comando para moverla a tus pies.", "red"),
         f"execute unless entity {org} align xyz run summon minecraft:marker ~0.5 ~ ~0.5 {{Tags:[\"topos_ancla_s2\",\"{ancla_tag}\"]}}",
         f"execute store result score #y topos run data get entity {org} Pos[1]",
         f"execute unless score #y topos matches {ymin}..{ymax} run return run "
@@ -3801,6 +3811,8 @@ for _fid, _fo in FO.FOCOS.items():
         f"# Si el foco ya estaba limpio, el núcleo nuevo se rompe de una vez",
         f"execute if score #foco_{_fid} topos matches 1 at {_anc} run {_fo.romper()[0]}",
         "execute if score #focos_cadena topos matches 1 run schedule function topos:focos/cadena 40t replace",
+        f"# El chunk del ancla queda cargado: el foco siempre encuentra su ancla (oleadas, rastro, rearmar)",
+        f"execute at {_anc} run forceload add ~ ~",
     ], arbol=_fo.ARBOL, titulo=_fo.NOMBRE)
     S2_LOAD += [f"execute unless score #foco_{_fid} topos matches 0.. run scoreboard players set #foco_{_fid} topos 0",
                 f"execute unless score #fo_{_fid} topos matches 0.. run scoreboard players set #fo_{_fid} topos 0"]
@@ -3877,7 +3889,9 @@ for _fid, _fo in FO.FOCOS.items():
     fn(S2, f"admin/foco/{_fid}/aqui", [
         f"# Mueve el {_fo.NOMBRE} a tus pies y lo construye ahí",
         "execute if score #obra topos matches 1 run return run " + msg("@s", "Ya hay una obra en curso. Espera a que termine.", "red"),
+        f"execute at @e[type=minecraft:marker,tag=topos_a_foco_{_fid}] run forceload remove ~ ~",
         f"kill @e[type=minecraft:marker,tag=topos_a_foco_{_fid}]",
+        f"scoreboard players set #foco_{_fid}_lista topos 0",
         f"function topos:admin/construir/foco_{_fid}",
     ])
     S2_DIA += [
@@ -3976,7 +3990,11 @@ fn(S2, "templo/marea/aplicar", _cab + [
     "# Deja la marea según #marea (0..3 focos limpios): MAREA[0] es la capa de arriba. Si la zona no está cargada,",
     "# no hace nada y semana2/segundo lo reintenta (compara #marea_ap con #marea).",
 ] + [f"execute at {TEMPLO_ORIG} unless loaded ~{x} ~ ~{z} run return 0" for x in (_MX1, _MX2) for z in (_MZ1, _MZ2)] + [
-    c for k, (x1, y1, z1, x2, y2, z2) in enumerate(TP.MAREA) for c in (
+    "# Sello de la puerta: mientras quede marea, la puerta del frontón queda tapada (el agua no baja por la bajada)",
+    f"execute unless score #marea topos matches 3.. at {TEMPLO_ORIG} run fill ~{TP.SELLO[0]} ~{TP.SELLO[1]} ~{TP.SELLO[2]} ~{TP.SELLO[3]} ~{TP.SELLO[4]} ~{TP.SELLO[5]} minecraft:prismarine_bricks replace minecraft:air",
+    f"execute if score #marea topos matches 3.. at {TEMPLO_ORIG} run fill ~{TP.SELLO[0]} ~{TP.SELLO[1]} ~{TP.SELLO[2]} ~{TP.SELLO[3]} ~{TP.SELLO[4]} ~{TP.SELLO[5]} minecraft:air replace minecraft:prismarine_bricks",
+] + [
+    c for k, cajas in enumerate(TP.marea_cajas()) for (x1, y1, z1, x2, y2, z2) in cajas for c in (
         f"execute unless score #marea topos matches {k + 1}.. at {TEMPLO_ORIG} run fill ~{x1} ~{y1} ~{z1} ~{x2} ~{y2} ~{z2} minecraft:water replace minecraft:air",
         f"execute if score #marea topos matches {k + 1}.. at {TEMPLO_ORIG} run fill ~{x1} ~{y1} ~{z1} ~{x2} ~{y2} ~{z2} minecraft:air replace minecraft:water")
 ] + [
@@ -4021,7 +4039,7 @@ js(S2, f"data/topos/loot_table/templo/t1.json", {"type": "minecraft:chest", "poo
         it("minecraft:experience_bottle", 10, 1, 4), it("minecraft:arrow", 10, 6, 16)]},
     {"rolls": 1, "entries": [VACIO(60), it("minecraft:nautilus_shell", 20),
                              {"type": "minecraft:item", "name": "minecraft:potion", "weight": 20,
-                              "functions": [{"function": "minecraft:set_potion", "id": "minecraft:water_breathing"}]}]},
+                              "modifier": {"type": "minecraft:set_potion", "id": "minecraft:water_breathing"}}]},
 ]})
 
 
