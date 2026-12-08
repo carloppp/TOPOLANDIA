@@ -16,7 +16,7 @@ import sys
 import zipfile
 
 FORMATO = 121
-VERSION = "0.9.3"
+VERSION = "0.9.4"
 
 PACKS = {}
 
@@ -1032,16 +1032,16 @@ fn(C, "npc/cajero/aparecer", [
 _cas_ent = ["kill @e[tag=topos_casino_ent]"]
 for _n, (_x0, _zb, _f) in enumerate(CAMP.MAQUINAS, start=1):
     _xl, _zf, _rods = CAMP.maquina_partes(_x0, _zb, _f)
-    _cas_ent.append(f'execute at {CAMP_ORIGEN} run summon minecraft:interaction ~{_xl + 0.5} ~2 ~{_zf + 0.5} '
+    _cas_ent.append(f'execute at {CAMP_ORIGEN} run summon minecraft:interaction ~{_xl + 0.5} ~1 ~{_zf + 0.5} '
                     f'{{width:0.8f,height:0.8f,response:1b,Tags:["topos_casino_ent","topos_slot","topos_slot_{_n}"]}}')
     for _i in range(3):
         _cas_ent.append(
-            f'execute at {CAMP_ORIGEN} run summon minecraft:item_display ~{_rods[_i] + 0.5} ~2.5 ~{_zf + 0.5} '
+            f'execute at {CAMP_ORIGEN} run summon minecraft:item_display ~{_rods[_i] + 0.5} ~1.5 ~{_zf + 0.5} '
             f'{{item:{{id:"{SIMBOLOS[(_i + _n) % 6]}",count:1}},billboard:"vertical",'
             'transformation:{left_rotation:[0f,0f,0f,1f],right_rotation:[0f,0f,0f,1f],translation:[0f,0f,0f],scale:[0.7f,0.7f,0.7f]},'
             f'Tags:["topos_casino_ent","topos_rod","topos_r{_i + 1}","topos_slot_{_n}"]}}')
     _cas_ent.append(
-        f'execute at {CAMP_ORIGEN} run summon minecraft:item_display ~{_x0 + 2} ~6.8 ~{_zf + 0.5} '
+        f'execute at {CAMP_ORIGEN} run summon minecraft:item_display ~{_x0 + 2} ~5.8 ~{_zf + 0.5} '
         '{item:{id:"minecraft:gold_nugget",count:1,components:{"minecraft:enchantment_glint_override":true}},'
         'brightness:{sky:15,block:15},'
         'transformation:{left_rotation:[0f,0f,0f,1f],right_rotation:[0f,0f,0f,1f],translation:[0f,0f,0f],scale:[0.9f,0.9f,0.9f]},'
