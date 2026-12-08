@@ -89,7 +89,7 @@ def test_perlas():
 def test_set_marea():
     s = G.SETS["marea"]
     assert sum(s["armadura"]) == 24 and sum(s["dureza"]) == 18
-    assert s["precio"] == [20, 35, 27, 18]  # 100 Perlas por set (spec: Marea viva)
+    assert s["precio"] == [4, 7, 5, 4]  # Núcleos de Mar: 20 = 100 Perlas por set (spec: Marea viva)
     b = fun("topos_core", "armaduras/bonus")
     for e in ("water_breathing", "dolphins_grace"):
         assert f"effect give @a[tag=topos_set_marea] minecraft:{e}" in b
@@ -102,11 +102,49 @@ def test_rayo_cualquier_set():
 
 
 def test_pescadora_por_dia():
-    assert "npc/pescadora/aparecer" in fun("topos_core", "admin/dia/8")
+    assert "npc/pescadora/al_muelle" in fun("topos_core", "admin/dia/8")
     assert "kill @e[tag=topos_pescadora]" in fun("topos_core", "admin/dia/7")
     assert "function topos:admin/habilitar_marea" in fun("topos_core", "admin/dia/11")
     assert "deshabilitar_marea" in fun("topos_core", "admin/dia/10")
     assert "cod" not in fun("topos_core", "npc/pescadora/aparecer_basico")  # sin pescado: rompe el espejo
+
+
+def test_pescadora_da_nucleos_de_mar():
+    base, comps = G.ITEMS["nucleo_mar"]
+    assert comps["minecraft:item_model"] == '"minecraft:prismarine_shard"'
+    assert base not in ("minecraft:prismarine_shard",)  # no se fabrica ni se coloca: base de game master
+    b = fun("topos_core", "npc/pescadora/aparecer_basico")
+    assert 'topos:"nucleo_mar"' in b and 'topos:"nucleo"' not in b
+    assert b.count('topos:"perla_abisal"') == 1 and "count:5" in b
+    c = fun("topos_core", "npc/pescadora/aparecer_completo")
+    assert c.count('topos:"nucleo_mar"') == 1 + 6  # el cambio de Perlas + 4 piezas + espada + pico
+    assert 'topos_herramienta:"marea_espada"' in c and 'topos_herramienta:"marea_pico"' in c
+    assert 'topos_herramienta:"cobre_espada"' in c and 'topos_herramienta:"cobre_pico"' in c
+
+
+def test_herramientas_de_marea():
+    for k in ("espada", "pico"):
+        base, comps = G.ITEMS[f"marea_{k}"]
+        assert "prismarine_crystals" in comps["minecraft:repairable"]
+        assert comps["minecraft:max_damage"] == "3000"
+    assert "submerged_mining_speed" in G.ITEMS["marea_pico"][1]["minecraft:attribute_modifiers"]
+    assert "attack_damage" in G.ITEMS["marea_espada"][1]["minecraft:attribute_modifiers"]
+    assert "marea_espada" in fun("topos_core", "admin/dar/set_marea")
+
+
+def test_pescadora_en_el_estanque_del_campamento():
+    import campamento as CAMP
+    x, y, z = CAMP.MUELLE
+    assert "topos_a_pescadora" not in fun("topos_core", "admin/dia/8")
+    m = fun("topos_core", "npc/pescadora/al_muelle")
+    assert f"positioned ~{x + 0.5} ~{y} ~{z + 0.5}" in m and "topos_camp_origen" in m
+    assert "npc/pescadora/aparecer" in m
+    assert "data/topos/function/admin/ancla/pescadora.mcfunction" not in G.PACKS["topos_core"]
+    f = fun("topos_core", "campamento/construir/fin")
+    assert "matches 8.. run function topos:npc/pescadora/al_muelle" in f
+    # el muelle: tablones bajo sus pies dentro del estanque
+    ex, ez, er = CAMP.ESTANQUE
+    assert z == ez and ex - er - 2 <= x <= ex
 
 
 # --- Task 5 -----------------------------------------------------------------

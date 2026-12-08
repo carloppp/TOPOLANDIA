@@ -175,6 +175,8 @@ CAMINOS_EXT = [
     ([(0, 41), (-3, 41)], 1.8),                           # al Casino
 ]
 ESTANQUE = (38, 28, 6.5)
+# Punta del muelle del estanque (v0.10.15): ahí se pone sola la Pescadora desde el día 8
+MUELLE = (int(ESTANQUE[0] - ESTANQUE[2] * 0.9) + 1, 0, ESTANQUE[1])
 # Zonas protegidas (modo aventura para jugadores en survival): (x, y, z, radio)
 # El campamento entero (empalizada y torres) y las obras de afuera. El bosque y las colinas no.
 POZO = (0, -49)           # centro del montículo del Pozo Viejo
@@ -1021,7 +1023,7 @@ def _estanque(m):
                     m.set(x, -1, z, "minecraft:sand", marcar=False)
                     m.fill(x, 0, z, x, int(_h(z, x, 4) * 3), z, "minecraft:sugar_cane")
     # Muelle de tablones desde la orilla oeste
-    x0 = int(ex - er * 0.9) - 2
+    x0 = MUELLE[0] - 3
     for x in range(x0, x0 + 6):
         for z in (ez - 1, ez, ez + 1):
             m.set(x, -1, z, "minecraft:spruce_planks", marcar=False)

@@ -16,7 +16,7 @@ import sys
 import zipfile
 
 FORMATO = 121
-VERSION = "0.10.14"
+VERSION = "0.10.15"
 
 PACKS = {}
 
@@ -87,6 +87,17 @@ item("nucleo", "minecraft:structure_block", {
     "minecraft:enchantment_glint_override": "true",
     "minecraft:rarity": '"rare"',
 })
+# Semana 2 (v0.10.15): la Pescadora cambia 5 Perlas por un Núcleo de Mar; con ellos forja lo de Marea
+item("nucleo_mar", "minecraft:chain_command_block", {
+    "minecraft:item_model": '"minecraft:prismarine_shard"',
+    "minecraft:item_name": txt("Núcleo de Mar", "#3FB8AF"),
+    "minecraft:lore": lore(("Cinco Perlas Abisales prensadas por la Pescadora.", "gray"),
+                           ("Con ellos forja la armadura y las herramientas de Marea.", "gray"),
+                           ("Material de TOPOS", "dark_aqua")),
+    "minecraft:custom_data": '{topos:"nucleo_mar"}',
+    "minecraft:enchantment_glint_override": "true",
+    "minecraft:rarity": '"rare"',
+})
 # Semana 2 (v0.10.2): base que no se puede fabricar ni colocar en survival, como el Engranaje
 item("perla_abisal", "minecraft:command_block", {
     "minecraft:item_model": '"minecraft:heart_of_the_sea"',
@@ -148,7 +159,7 @@ SETS = {
         "extra": "Cada pieza: inmune a los rayos",
         "precio": [3, 6, 5, 3],
     },
-    # Semana 2 (v0.10.3). Precio en Perlas Abisales: 100 por set (spec: Marea viva, lo que abre uno le llega a todos)
+    # Semana 2 (v0.10.3). Precio en Núcleos de Mar (5 Perlas cada uno): 20 = 100 Perlas por set (spec: Marea viva)
     "marea": {
         "nombre": "de Marea", "color": "#3FB8AF",
         "armadura": [4, 10, 7, 3], "dureza": [4.5, 4.5, 4.5, 4.5],
@@ -157,7 +168,7 @@ SETS = {
         "repara": "minecraft:prismarine_crystals",
         "bonus": "Set completo: Respiración, Gracia del delfín y +4 corazones",
         "extra": "Cada pieza: inmune a los rayos",
-        "precio": [20, 35, 27, 18],
+        "precio": [4, 7, 5, 4],
     },
 }
 
@@ -203,27 +214,40 @@ HERRAMIENTAS_COBRE = {
 }
 
 
-def herramienta_cobre(clave):
-    base, nombre, dano, vel, linea, _ = HERRAMIENTAS_COBRE[clave]
+# Semana 2 (v0.10.15): se forjan con Núcleos de Mar y la misma herramienta de Cobre Cargado
+HERRAMIENTAS_MAREA = {
+    "espada": ("sword", "Espada de Marea", 10, -2.4, "Daño 11 (netherita: 8)", 6),
+    "pico": ("pickaxe", "Pico de Marea", 6, -2.8, "Pica todavía más rápido, también bajo el agua", 5),
+}
+HERRAMIENTAS = {"cobre": (HERRAMIENTAS_COBRE, "2500", 12), "marea": (HERRAMIENTAS_MAREA, "3000", 14)}
+
+
+def herramienta(set_, clave):
+    tabla, durabilidad, rapidez = HERRAMIENTAS[set_]
+    base, nombre, dano, vel, linea, _ = tabla[clave]
+    mods = [_mod("attack_damage", dano, "base_attack_damage"), _mod("attack_speed", vel, "base_attack_speed")]
+    if set_ == "marea" and clave == "pico":
+        # bajo el agua pica igual que en seco (base 0,2 + 0,8)
+        mods.append(_mod("submerged_mining_speed", 0.8, "topos_marea_pico"))
     comps = {
-        "minecraft:item_name": txt(nombre, SETS["cobre"]["color"]),
+        "minecraft:item_name": txt(nombre, SETS[set_]["color"]),
         "minecraft:lore": lore((linea, "gray"), ("Herramienta de TOPOS", "dark_aqua")),
-        "minecraft:custom_data": f'{{topos_herramienta:"cobre_{clave}"}}',
-        "minecraft:attribute_modifiers": "[" + _mod("attack_damage", dano, "base_attack_damage") + ","
-                                         + _mod("attack_speed", vel, "base_attack_speed") + "]",
-        "minecraft:max_damage": "2500",
-        "minecraft:repairable": f'{{items:"{SETS["cobre"]["repara"]}"}}',
+        "minecraft:custom_data": f'{{topos_herramienta:"{set_}_{clave}"}}',
+        "minecraft:attribute_modifiers": "[" + ",".join(mods) + "]",
+        "minecraft:max_damage": durabilidad,
+        "minecraft:repairable": f'{{items:"{SETS[set_]["repara"]}"}}',
         "minecraft:rarity": '"epic"',
     }
     if clave == "pico":
         comps["minecraft:tool"] = ('{rules:[{blocks:"#minecraft:incorrect_for_netherite_tool",correct_for_drops:false},'
-                                   '{blocks:"#minecraft:mineable/pickaxe",speed:12.0f,correct_for_drops:true}],'
+                                   f'{{blocks:"#minecraft:mineable/pickaxe",speed:{rapidez}.0f,correct_for_drops:true}}],'
                                    'default_mining_speed:1.0f,damage_per_block:1}')
     return f"minecraft:netherite_{base}", comps
 
 
-for _k in HERRAMIENTAS_COBRE:
-    item(f"cobre_{_k}", *herramienta_cobre(_k))
+for _s, (_tabla, _, _) in HERRAMIENTAS.items():
+    for _k in _tabla:
+        item(f"{_s}_{_k}", *herramienta(_s, _k))
 
 
 def give(key, n=1, target="@s"):
@@ -353,7 +377,6 @@ ANCLAS = {
     "deposito": "Puerta que se abre al terminar las oleadas (barreras a 6 bloques).",
     "arena_capataz": "Centro de la arena del Capataz Hueco (radio de 25 bloques).",
     "calderero": "Dónde aparece el Calderero al terminar el Campamento.",
-    "pescadora": "Semana 2: dónde aparece la Pescadora (muelle del pantano) desde el día 8.",
 }
 for a, desc in ANCLAS.items():
     fn(C, f"admin/ancla/{a}", [
@@ -471,6 +494,7 @@ for key in ITEMS:
     fn(C, f"admin/dar/{key}", [give(key)])
 fn(C, "admin/dar/placas", [give("placa_1"), give("placa_2"), give("placa_3")])
 fn(C, "admin/dar/set_cobre", [give(f"cobre_{p[0]}") for p in PIEZAS] + [give(f"cobre_{k}") for k in HERRAMIENTAS_COBRE])
+fn(C, "admin/dar/set_marea", [give(f"marea_{p[0]}") for p in PIEZAS] + [give(f"marea_{k}") for k in HERRAMIENTAS_MAREA])
 fn(C, "admin/dar/kit_prueba", [give("engranaje", 8), give("nucleo", 17), "give @s minecraft:oxidized_copper 32",
                                "give @s minecraft:netherite_helmet", "give @s minecraft:netherite_chestplate",
                                "give @s minecraft:netherite_leggings", "give @s minecraft:netherite_boots"])
@@ -523,7 +547,7 @@ AYUDA = [
     ("Cambiar semana", "topos:admin/semana"),
     # Semana 2 (las de construir/templo/foco existen con topos_semana2 activo: día 8 en adelante)
     ("Semana 2: día 8..14", "topos:admin/dia/"),
-    ("Semana 2: ancla de la Pescadora (muelle)", "topos:admin/ancla/pescadora"),
+    ("Semana 2: poner a la Pescadora en el muelle del estanque", "topos:npc/pescadora/al_muelle"),
     ("Semana 2: construir el Templo Ahogado (en el pantano, en tus pies)", "topos:admin/construir/templo"),
     ("Semana 2: construir un foco en tus pies (raices, lodo, huesos)", "topos:admin/construir/foco_"),
     ("Semana 2: reconstruir los focos ya puestos", "topos:admin/construir/focos"),
@@ -648,12 +672,15 @@ fn(C, "admin/deshabilitar_cobre", [
 ])
 
 # --- La Pescadora (semana 2, v0.10.3) ----------------------------------------
-# Días 8 a 10 solo cambia Perlas por Núcleos (sin pescado: rompería el espejo de Perlas del grupo).
-# Desde el día 11 forja la armadura de Marea: Perlas + la misma pieza de Cobre Cargado.
-_TR_PERLA = [trade(cost("perla_abisal", 3), stack_snbt("nucleo"))]
+# Días 8 a 10 solo prensa Perlas en Núcleos de Mar (sin pescado: rompería el espejo de Perlas del grupo).
+# Desde el día 11 forja la armadura, la espada y el pico de Marea: Núcleos de Mar + la misma pieza de Cobre Cargado.
+_TR_PERLA = [trade(cost("perla_abisal", 5), stack_snbt("nucleo_mar"))]
 _TR_MAREA = [
-    trade(cost("perla_abisal", SETS["marea"]["precio"][i]), stack_snbt(f"marea_{p[0]}"), cost(f"cobre_{p[0]}", 1))
+    trade(cost("nucleo_mar", SETS["marea"]["precio"][i]), stack_snbt(f"marea_{p[0]}"), cost(f"cobre_{p[0]}", 1))
     for i, p in enumerate(PIEZAS)
+] + [
+    trade(cost("nucleo_mar", h[5]), stack_snbt(f"marea_{k}"), cost(f"cobre_{k}", 1))
+    for k, h in HERRAMIENTAS_MAREA.items()
 ]
 
 
@@ -686,7 +713,7 @@ fn(C, "admin/habilitar_marea", [
 fn(C, "admin/deshabilitar_marea", [
     "scoreboard players set #marea_ok topos 0",
     "execute as @e[type=minecraft:villager,tag=topos_pescadora] at @s run function topos:npc/pescadora/aparecer_basico",
-    msg("@s", "Armadura de Marea deshabilitada (la Pescadora solo cambia Perlas por Núcleos).", "green"),
+    msg("@s", "Armadura de Marea deshabilitada (la Pescadora solo prensa Perlas en Núcleos de Mar).", "green"),
 ])
 
 # --- Campamento del spawn (se construye por código, ver campamento.py) -----------------
@@ -820,6 +847,15 @@ def terreno_costura(ns, origen, columnas, arbol, siguiente, por_paso=180, pack=N
     return len(grupos)
 
 CAMP_ORIGEN = "@e[type=minecraft:marker,tag=topos_camp_origen,limit=1]"
+_mx, _my, _mz = CAMP.MUELLE
+fn(C, "npc/pescadora/al_muelle", [
+    "# Se pone sola en la punta del muelle del estanque del Campamento, mirando a la orilla",
+    "kill @e[tag=topos_pescadora]",
+    f"execute unless entity {CAMP_ORIGEN} run return run "
+    + msg("@s", "No hay Campamento: la Pescadora vive en el muelle del estanque (admin/construir/campamento).", "red"),
+    f"execute at {CAMP_ORIGEN} positioned ~{_mx + 0.5} ~{_my} ~{_mz + 0.5} run function topos:npc/pescadora/aparecer",
+    f"execute at {CAMP_ORIGEN} positioned ~{_mx + 0.5} ~{_my} ~{_mz + 0.5} as @e[type=minecraft:villager,tag=topos_pescadora,distance=..1] run tp @s ~ ~ ~ 90 0",
+])
 _camp_pasos = CAMP.construir()
 _BASU_MARCAS = [
     "# Quita los basureros viejos del Campamento (ahora solo hay en el casino)",
@@ -869,6 +905,7 @@ fn(C, "campamento/construir/fin", [
     "kill @e[tag=topos_calderero]",
     "execute if score #dia topos matches 2.. at @e[type=minecraft:marker,tag=topos_a_calderero,limit=1] run function topos:npc/calderero/aparecer",
     "execute if score #dia topos matches 2.. at @e[type=minecraft:marker,tag=topos_a_calderero,limit=1] as @e[type=minecraft:villager,tag=topos_calderero,distance=..1] run tp @s ~ ~ ~ 0 0",
+    "execute if score #dia topos matches 8.. run function topos:npc/pescadora/al_muelle",
     "function topos:casino/colocar",
     "execute if score #dia topos matches 2.. run function topos:casino/abrir",
     "execute unless score #dia topos matches 2.. run function topos:casino/cerrar",
@@ -1320,7 +1357,7 @@ DIAS = {
     # Semana 2 · La corrupción se extiende (v0.10.1)
     8: ("Lunes 21", "La Pescadora", [
         "¡Qué equipo, monkeys! El Fragmento de Piedra ya es nuestro. Pero la Grieta no se quedó quieta: la corrupción bajó al pantano.",
-        "Llegó la Pescadora y puso su muelle a la orilla del pantano. Por ahora les cambia pescado y Perlas por Núcleos. Les apunté el pantano en el Diario.",
+        "Llegó la Pescadora y se quedó en el muelle de nuestro estanque. Por cada 5 Perlas Abisales les da un Núcleo de Mar. Les apunté el pantano en el Diario.",
         "Ojo, que desde hoy el mundo pega más duro: los monstruos traen más vida y más fuerza, y si se mueren, se les cae todo. Cuídense entre ustedes.",
     ]),
     9: ("Martes 22", "Perlas Abisales", [
@@ -1334,7 +1371,7 @@ DIAS = {
         "Y esta noche sube la marea. El agua no es segura: de cualquier charco salen ahogados. Nadie duerme.",
     ]),
     11: ("Jueves 24", "Marea", [
-        "¡La Pescadora ya forja la armadura de Marea! Cada pieza pide Perlas Abisales y la misma pieza de Cobre Cargado.",
+        "¡La Pescadora ya forja lo de Marea: armadura, espada y pico! Cada cosa pide Núcleos de Mar y la misma pieza de Cobre Cargado.",
         "Con el set completo respiran bajo el agua, nadan como delfines y tienen cuatro corazones extra. Y los rayos siguen sin hacerles nada.",
         "Apareció el segundo foco, el Foco de Lodo. Ojo con el piso, que los frena.",
     ]),
@@ -1417,12 +1454,8 @@ for _d, (_fecha, _tema, _pars) in DIAS.items():
         _cmd += ["execute unless score #cobre_ok topos matches 1 run function topos:admin/habilitar_cobre"]
     else:
         _cmd += ["execute if score #cobre_ok topos matches 1 run function topos:admin/deshabilitar_cobre"]
-    _PESC = "execute at @e[type=minecraft:marker,tag=topos_a_pescadora,limit=1]"
     if _d >= 8:
-        _cmd += ["execute unless entity @e[type=minecraft:marker,tag=topos_a_pescadora] run "
-                 + msg("@s", "Falta el ancla de la Pescadora: párate en el muelle y usa /function topos:admin/ancla/pescadora", "red"),
-                 f"{_PESC} run function topos:npc/pescadora/aparecer",
-                 f"{_PESC} as @e[type=minecraft:villager,tag=topos_pescadora,distance=..1] run tp @s ~ ~ ~ 0 0"]
+        _cmd += ["function topos:npc/pescadora/al_muelle"]
     else:
         _cmd += ["kill @e[tag=topos_pescadora]"]
     if _d == 11:
@@ -1520,7 +1553,7 @@ LIBROS = {
     8: ("Día 8 · La Pescadora", [_pg(("¡LO LOGRARON!\\n\\n", "dark_red", True),
                                     "El Fragmento de Piedra es nuestro. ¡Qué equipo!\\n\\n",
                                     ("Acto II\\nLa corrupción se extiende", "dark_aqua", True)),
-                                _pg(("Día 8 · Pescadora\\n\\n", "dark_red", True), "Llegó al muelle del pantano.\\n\\n",
+                                _pg(("Día 8 · Pescadora\\n\\n", "dark_red", True), "En el muelle del estanque.\\n5 Perlas = 1 Núcleo de Mar.\\n\\n",
                                     ("Pantano:\\n", "dark_aqua", True),
                                     "X ", '{score:{name:"#templo_x",objective:"topos"},color:"gold"}',
                                     "  Z ", '{score:{name:"#templo_z",objective:"topos"},color:"gold"}',
