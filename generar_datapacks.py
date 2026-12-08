@@ -16,7 +16,7 @@ import sys
 import zipfile
 
 FORMATO = 121
-VERSION = "0.9.13"
+VERSION = "0.9.14"
 
 PACKS = {}
 
@@ -1511,6 +1511,11 @@ js(S, "data/topos/tags/block/pararrayos.json", {"values": [
 fn(S, "semana1/load", [
     "scoreboard objectives add topos dummy",
     "scoreboard objectives add topos_t dummy",
+    "# v0.9.14: el Capataz y su cuadrilla en un mismo equipo, para que no se peleen entre ellos",
+    "# (la IA vanilla del esqueleto le devuelve el golpe a cualquier mob que lo lastime, p. ej. una flecha de un Arquero)",
+    "team add topos_capataz",
+    "team modify topos_capataz friendlyFire false",
+    "team modify topos_capataz nametagVisibility always",
     "execute unless score #hierro topos matches 0.. run scoreboard players set #hierro topos 0",
     "execute unless score #placas topos matches 0.. run scoreboard players set #placas topos 0",
     "execute unless score #minas topos matches 0.. run scoreboard players set #minas topos 0",
@@ -1881,6 +1886,7 @@ fn(S, "semana1/capataz/invocar", [
     '{id:"minecraft:armor",base:20},{id:"minecraft:armor_toughness",base:8},'
     '{id:"minecraft:movement_speed",base:0.28},{id:"minecraft:follow_range",base:48},'
     '{id:"minecraft:step_height",base:1.5}],Health:1024f}',
+    "team join topos_capataz @e[tag=topos_capataz,team=!topos_capataz]",
 ])
 fn(S, "semana1/capataz/tick", [
     "scoreboard players set #cerca topos 0",
@@ -1908,6 +1914,9 @@ fn(S, "semana1/capataz/vida", [
     "execute if score #d topos matches 1.. run data modify entity @s Health set value 1024f",
 ])
 fn(S, "semana1/capataz/cada4", [
+    "# v0.9.14: todo lo que invoca el Capataz entra a su equipo (aliados: no se eligen de objetivo)",
+    "team join topos_capataz @e[tag=topos_capataz,team=!topos_capataz]",
+    "team join topos_capataz @e[tag=topos_cap_esbirro,team=!topos_capataz]",
     "execute store result bossbar topos:capataz value run scoreboard players get #cap_vida topos",
     f"execute at {ARENA} run bossbar set topos:capataz players @a[distance=..40]",
     f"execute as {JEFE} at @s unless entity @e[type=minecraft:marker,tag=topos_a_arena_capataz,distance=..22] run tp @s {ARENA}",
