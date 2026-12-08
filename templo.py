@@ -1,31 +1,40 @@
-"""El Templo Ahogado, Subida 1: exterior (hondonada con la marea y el frontón), bajada y Atrio inundado.
+"""El Templo Ahogado: pantano y entrada monumental, bajada, Atrio, dos alas, Cripta y niveles profundos.
 
 Origen = ancla `topos_templo_origen`, en el pantano; y=0 es el primer aire sobre el agua (el agua del pantano
-queda en y=-1). x = este, z = sur. El plan 2 agrega el interior (Nave, alas, Cripta, Cámara) sobre este mismo
-origen, hacia abajo y al sur; la reja del fondo del Atrio es donde empieza la Nave.
+queda en y=-3..-1). x = este, z = sur.
 
-  hondonada ovalada (40 × 34, fondo en y=-10) con escalinata de piedra musgosa al norte
-  frontón (templo medio hundido) al sur de la hondonada; su puerta da a una bajada en espiral
-  la bajada termina en un pozo sobre el Atrio: se cae al agua y se sube por una escalera en un pilar
-  Atrio: cisterna ovalada ~45 × 45, piso y=-52, techo hasta ~-30, inundada hasta y=-38
-  reja de barras en el túnel del fondo sur del Atrio (sellada hasta el día 14)
-  marea: tres capas de agua de 3 bloques en la hondonada (y -9..-1) que tapan la puerta del frontón
+  pantano de ~124 x 90 con islas de lodo, mangles y nenúfares (templo_exterior.py)
+  calzada de 9 de ancho sobre el agua hasta el frontón en gradas (45 de ancho, 37 de alto) y dos torres de 40
+  tras la puerta (9 x 11) una escalinata baja a la bajada en espiral, que termina en un pozo sobre el Atrio
+  Atrio: cisterna ovalada ~45 x 45, piso y=-52, inundada hasta y=-38; reja al fondo sur (sellada hasta el día 14)
+  Galería, Ala Hundida y Ala Seca, Cripta del Guardián Mohoso, Raíces, Lodo, Huesos y la Cámara de la Madre
 """
 import math
+import sys
 
 import escultor as E
+import templo_exterior as TE
 
 # Subida 2: la caja ya incluye la Galería, las dos alas obligatorias y la Cripta.
 # Los niveles profundos crecerán hacia y=-95 y z>170 en la siguiente subida.
-CAJA = (-110, -124, -24, 110, 16, 190)
+CAJA = (-110, -124, -74, 110, 44, 190)
+# Exterior (templo_exterior.py): pantano (centro x, centro z, radio x, radio z), calzada (x1, z1, x2, z2),
+# frontón (caja con gradas), torres (x, z, alto). y=0 es el primer aire sobre el agua del pantano.
+PANTANO = (0, -25, 62, 45)
+CALZADA = (-4, -66, 4, -7)
+FRONTON = (-22, -2, -6, 22, 36, 16)
+TORRES = [(-28, 2, 40), (28, 2, 40)]
+INICIO = (0, 1, -60)                            # donde empieza el recorrido (sobre la calzada)
+# Costura con el terreno real: elipse que cubre el pantano, la fachada y las torres
+COSTURA = (-66, 0, -74, 66, 0, 24)
 HOND_FONDO = -10
 # Atrio
 A_CX, A_CZ, A_PISO, A_ALTO, A_R = 0, 34, -52, 22, 22
 A_AGUA = -38                                   # última capa de agua del Atrio (arriba queda aire)
 ATRIO = (A_CX - A_R, A_PISO, A_CZ - A_R, A_CX + A_R, A_PISO + A_ALTO, A_CZ + A_R)
 POZO = (0, 22)                                 # (x, z) del pozo de bajada al Atrio
-# Entrada: plano de barreras en la puerta del frontón; se abre con admin/dia/14 (templo/reja/abrir)
-ENTRADA = (-3, HOND_FONDO, 9, 3, HOND_FONDO + 7, 9)
+# Entrada: plano de barreras en el vestíbulo, tras la puerta de 9 x 11; se abre con admin/dia/14 (templo/reja/abrir)
+ENTRADA = (-4, 1, -4, 4, 11, -4)
 # Reja: plano de barras en el túnel del fondo sur del Atrio
 REJA_Z = 60
 REJA = (-6, A_PISO, REJA_Z, 6, A_PISO + 8, REJA_Z)
@@ -81,9 +90,7 @@ def _f(r, x, y, z, bloque, solo_hueco=False):
 
 
 def _excavar(r):
-    # Hondonada: el fondo en -10, abierta al cielo
-    r.caverna(0, HOND_FONDO, -3, 20, 17, 14, estilo="templo", amp=0.18, p=2.3)
-    # Bajada en espiral desde la puerta del frontón hasta el pozo sobre el Atrio (7 de ancho, piso que baja suave)
+    # Bajada en espiral desde el pie de la escalinata del frontón hasta el pozo sobre el Atrio (7 de ancho, piso que baja suave)
     camino = [(0, HOND_FONDO, 9), (0, HOND_FONDO, 20), (13, -13, 26), (15, -16, 38), (5, -19, 47),
               (-11, -21, 42), (-12, -22, 28), (POZO[0], -22, POZO[1])]
     r.tubo(camino, ancho=7, alto=7, estilo="templo", amp=0.18)
@@ -271,71 +278,6 @@ def _decorar_niveles_profundos(r):
         r.put(cx, y, cz, f'minecraft:chest[facing=north]{{LootTable:"{LOOT_T4}"}}')
 
 
-def _hondonada(r):
-    # Parapeto alrededor de la hondonada (para que el agua del pantano no se cuele cuando baja la marea)
-    yb = r.OY - 2
-    capa = r.AIRE_C[:, yb, :]
-    cerca = capa.copy()
-    for dx in (-2, -1, 0, 1, 2):
-        for dz in (-2, -1, 0, 1, 2):
-            cerca |= __import__("numpy").roll(__import__("numpy").roll(capa, dx, 0), dz, 1)
-    borde = cerca & ~capa
-    piedras = ["minecraft:mossy_stone_bricks", "minecraft:mud_bricks", "minecraft:mossy_cobblestone",
-               "minecraft:cracked_stone_bricks", "minecraft:packed_mud"]
-    for (i, k) in __import__("numpy").argwhere(borde):
-        x, z = i - r.OX, k - r.OZ
-        alto = 1 if r.N_TEX[i, r.OY, k] > 0.1 else 0
-        for y in range(-3, alto + 1):
-            r.put(x, y, z, piedras[int(r.rng.integers(0, len(piedras)))])
-    # Escalinata de piedra musgosa al norte, del borde al fondo
-    for k in range(10):
-        z = -19 + k
-        y = -1 - k
-        r.caja(-5, HOND_FONDO - 1, z, 5, y - 1, z, "minecraft:mossy_stone_bricks")
-        for x in range(-5, 6):
-            r.put(x, y, z, "minecraft:mossy_stone_brick_stairs[facing=north]")
-        r.caja(-5, y + 1, z, 5, y + 4, z, "minecraft:air")
-    for x in (-6, 6):                                  # barandas
-        for k in range(10):
-            r.put(x, -1 - k, -19 + k, "minecraft:mossy_stone_brick_wall")
-    # Linternas de mar y lirios hundidos en el fondo
-    for _ in range(14):
-        x, z = int(r.rng.integers(-16, 17)), int(r.rng.integers(-16, 8))
-        if r.es_aire(x, HOND_FONDO, z) and not r.es_aire(x, HOND_FONDO - 1, z):
-            r.put(x, HOND_FONDO - 1, z, "minecraft:sea_lantern")
-
-
-def _fronton(r):
-    """Templo medio hundido: cuerpo de barro, techo a dos aguas de prismarina oscura, columnas musgosas."""
-    z1, z2 = 9, 18
-    r.caja(-11, HOND_FONDO - 1, z1, 11, 5, z2, "minecraft:mud_bricks")
-    for _ in range(160):                                  # parches de musgo y grietas
-        x, y, z = int(r.rng.integers(-11, 12)), int(r.rng.integers(HOND_FONDO, 6)), int(r.rng.integers(z1, z2 + 1))
-        r.put(x, y, z, ["minecraft:packed_mud", "minecraft:mossy_stone_bricks", "minecraft:cracked_stone_bricks"][int(r.rng.integers(0, 3))])
-    r.caja(-11, 5, z1, 11, 5, z2, "minecraft:chiseled_stone_bricks")        # cornisa
-    for k in range(6):                                    # techo a dos aguas (y frontón triangular)
-        y, hw = 6 + k, 10 - 2 * k
-        r.caja(-hw, y, z1 - 1, hw, y, z2 + 1, "minecraft:dark_prismarine")
-        r.put(-hw - 1, y, z1 - 1, "minecraft:dark_prismarine_stairs[facing=east]")
-        r.put(hw + 1, y, z1 - 1, "minecraft:dark_prismarine_stairs[facing=west]")
-        if hw > 2:
-            r.caja(-hw + 1, y, z1 - 1, hw - 1, y, z1 - 1, "minecraft:prismarine_bricks")
-    r.put(0, 9, z1 - 1, "minecraft:sea_lantern")          # ojo del frontón
-    for x in (-9, -5, 4, 8):                             # columnas
-        r.caja(x, HOND_FONDO, z1 - 3, x + 1, 4, z1 - 2, "minecraft:mossy_stone_bricks")
-        r.caja(x, 4, z1 - 3, x + 1, 4, z1 - 2, "minecraft:chiseled_stone_bricks")
-        r.caja(x, HOND_FONDO, z1 - 3, x + 1, HOND_FONDO, z1 - 2, "minecraft:chiseled_stone_bricks")
-    r.caja(-11, 5, z1 - 3, 11, 5, z1 - 2, "minecraft:dark_prismarine")     # arquitrabe
-    # Puerta y pasillo hasta la bajada
-    r.caja(-3, HOND_FONDO, z1, 3, HOND_FONDO + 6, z2, "minecraft:air")
-    r.caja(-2, HOND_FONDO + 7, z1, 2, HOND_FONDO + 7, z2, "minecraft:air")
-    r.caja(-3, HOND_FONDO - 1, z1, 3, HOND_FONDO - 1, z2, "minecraft:chiseled_stone_bricks")
-    for z in range(z1 + 2, z2, 4):                        # linternas de mar en el piso del pasillo
-        r.put(0, HOND_FONDO - 1, z, "minecraft:sea_lantern")
-    # Escalones a la puerta
-    r.caja(-4, HOND_FONDO, z1 - 1, 4, HOND_FONDO, z1 - 1, "minecraft:air")
-
-
 def _atrio(r):
     np = __import__("numpy")
     # Pilares de piedra musgosa en anillo, del piso al techo
@@ -465,8 +407,7 @@ def construir():
     r = E.Rejilla(CAJA[0], CAJA[3], CAJA[1], CAJA[4], CAJA[2], CAJA[5], semilla=1408, etiqueta="topos_obra_templo")
     _excavar(r)
     r.cascara(barreras_bajo=-12)
-    _hondonada(r)
-    _fronton(r)
+    TE.construir(r, sys.modules[__name__])
     _sellar_entrada(r)
     _atrio(r)
     _galeria_y_alas(r)

@@ -543,6 +543,36 @@ def test_madre_del_pantano():
     assert "topos:templo/madre/reiniciar" in fun("topos_semana2", "admin/jefe/madre_cancelar")
 
 
+def test_templo_entrada_monumental_y_pantano():
+    # Spec de la dungeon, "Escala": pantano de ~120, calzada, frontón ~45 x 35 en gradas, dos torres de ~40.
+    import templo as T
+    cx, cz, rx, rz = T.PANTANO
+    assert rx >= 55 and rz >= 40
+    x1, y1, z1, x2, y2, z2 = T.FRONTON
+    assert x2 - x1 + 1 >= 45 and y2 >= 33
+    assert len(T.TORRES) == 2 and all(alto >= 38 for (_x, _z, alto) in T.TORRES)
+    assert sorted(x for (x, _z, _a) in T.TORRES) == [-28, 28]
+    assert T.CAJA[4] >= max(alto for (_x, _z, alto) in T.TORRES)
+    cx1, cz1, cx2, cz2 = T.CALZADA
+    assert cx2 - cx1 + 1 == 9 and cz2 - cz1 >= 30 and cz2 <= z1 + 1
+    r = T.rejilla()
+    # Calzada firme sobre el agua, agua del pantano a los lados, puerta de 9 x 11 abierta (salvo el sello)
+    for z in range(cz1 + 2, cz2, 6):
+        assert not r.es_aire(0, 0, z) and r.es_aire(0, 1, z), z
+    assert sum(r.get(x, -1, z) == "minecraft:water" for x in range(-40, -10, 3) for z in range(-50, -12, 3)) > 40
+    for y in range(1, 12):
+        for x in range(-4, 5):
+            assert r.es_aire(x, y, z1 - 1) or r.get(x, y, z1 - 1) == "minecraft:barrier", (x, y)
+    ex1, ey1, ez1, ex2, ey2, ez2 = T.ENTRADA
+    assert ex2 - ex1 + 1 == 9 and ey2 - ey1 + 1 == 11
+    todo = "\n".join(c for paso in T.pasos() for c in paso)
+    for b in ("minecraft:lily_pad", "minecraft:mangrove_log", "minecraft:mangrove_roots", "minecraft:chain",
+              "minecraft:soul_lantern[hanging=true]", "minecraft:dark_prismarine", "minecraft:mud_bricks",
+              "minecraft:vine"):
+        assert b in todo, b
+    assert not hasattr(T, "_hondonada")
+
+
 def main():
     filtro = sys.argv[1] if len(sys.argv) > 1 else ""
     pruebas = [(n, f) for n, f in sorted(globals().items()) if n.startswith("test_") and filtro in n]

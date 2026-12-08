@@ -16,7 +16,7 @@ import sys
 import zipfile
 
 FORMATO = 121
-VERSION = "0.10.20"
+VERSION = "0.10.21"
 
 PACKS = {}
 
@@ -3907,7 +3907,7 @@ obra("templo", TP.pasos(), TP.CAJA, "topos_templo_origen", S2, al_terminar=[
     _EN_T + "forceload add ~ ~",
     "scoreboard players set #reja_ap topos -1",
     "function topos:templo/reiniciar",
-], costura=_costura_eliptica((-24, 0, -24, 24, 0, 22), margen=8), arbol="minecraft:mangrove", titulo="El Templo Ahogado")
+], costura=_costura_eliptica(TP.COSTURA, margen=12), arbol="minecraft:mangrove", titulo="El Templo Ahogado")
 _cab = [f"execute unless entity {TEMPLO_ORIG} run return 0"]
 _RX1, _RY1, _RZ1, _RX2, _RY2, _RZ2 = TP.REJA
 _REJA = f"~{_RX1} ~{_RY1} ~{_RZ1} ~{_RX2} ~{_RY2} ~{_RZ2}"

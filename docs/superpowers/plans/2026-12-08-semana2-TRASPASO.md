@@ -28,6 +28,14 @@ hecho, cómo se trabaja en este repo, qué falta y qué decisiones ya tomó Carl
     (`focos.py`).
 - Las dos últimas cosas **se van a reemplazar** (ver §3).
 
+### Avance posterior (8 dic, tarde · v0.10.17 a 0.10.21)
+
+- Hecho: §3.1 (Marea viva más difícil), §3.2 (fuera focos y marea por tercios; Pescador en `templo/huesos/*`),
+  §3.3 completo (pantano ampliado, calzada, frontón en gradas y torres en `templo_exterior.py`; alas, Cripta y
+  Guardián; Raíces, Lodo y Huesos con núcleo, oleadas, sello de bajada y reaparición) y §3.3 Madre del Pantano
+  (`templo/madre/*`, Fragmento de Marea).
+- Falta: probar todo en el mundo y los pendientes menores de §3.4.
+
 ## 2. Cómo se trabaja aquí (no romper esto)
 
 - **Minecraft Java 26.3**, datapacks vanilla, `pack_format` 121, namespace `topos`, servidor en Aternos.

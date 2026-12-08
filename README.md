@@ -9,7 +9,7 @@ Campaña cooperativa de 3 semanas para **Minecraft Java 26.3** (formato de datap
 | `topos_semana2` | Pescadora, armadura de Marea, Perlas Abisales, Señales de la semana 2, Noche de Marea, Marea viva y el Templo Ahogado (alas, Guardián Mohoso, niveles profundos) | Días 8 a 14 (`admin/dia/8` lo activa) |
 | `topos_semana3` | Fortaleza de Ceniza, Señor de la Grieta, Forjador y armadura de Ceniza | Día 15 (en desarrollo) |
 
-Versión actual: **0.10.20**.
+Versión actual: **0.10.21**.
 
 ## Estructura del repositorio
 
@@ -17,7 +17,8 @@ Versión actual: **0.10.20**.
 generar_datapacks.py   # fuente única: genera todos los packs
 minas.py               # escultor de Las Minas Olvidadas (montaña, dungeon, puertas, estatua)
 escultor.py            # motor de escultura común de la semana 2 (cavernas, túneles, cáscara, comandos)
-templo.py              # El Templo Ahogado: hondonada con la marea, frontón, bajada y Atrio (Subida 1)
+templo.py              # El Templo Ahogado: forma de toda la dungeon (bajada, Atrio, alas, Cripta, niveles, Cámara)
+templo_exterior.py     # pantano ampliado, calzada, frontón en gradas y torres
 herramientas/          # simulador para revisar la mina (vistas, recorrido, fugas, picado entre zonas)
 dist/                  # zips listos para subir (topos_core.zip, topos_semana1.zip, topos_semana2.zip)
 herramientas/test_semana2.py  # pruebas del generador: python herramientas/test_semana2.py
@@ -40,7 +41,7 @@ Eso crea `salida/topos_core.zip`, `salida/topos_semana1.zip` y `salida/topos_sem
 1. Subir los tres zips de `dist/` y hacer `/reload`. `admin/diagnostico` debe mostrar core, semana1 y semana2 en la misma versión.
 2. `admin/dia/8` activa la semana 2 (Hard, sin keep_inventory, `topos_semana2` habilitado).
 3. La Pescadora se pone sola en el muelle del estanque del Campamento (`npc/pescadora/al_muelle` la recoloca). La Marea viva no lleva anclas: cada noche busca sola agua honda cerca de un jugador.
-4. Pararse en el pantano y correr `admin/construir/templo` (mide el suelo solo; tarda un par de minutos). Al terminar, el Diario ya tiene las coordenadas.
+4. Pararse en el pantano (donde irá la fachada; la calzada y el pantano quedan al norte) y correr `admin/construir/templo` (mide el suelo solo; tarda un par de minutos). Al terminar, el Diario ya tiene las coordenadas.
 5. La entrada del frontón (barreras) y la reja del Atrio quedan cerradas hasta `admin/dia/14`, que las abre.
 6. Adentro, el día 14: Atrio → dos alas (media llave cada una) → Cripta del Guardián Mohoso → Raíces → Lodo → Huesos (Pescador Hueco) → Cámara de la Madre. Cada nivel despierta cuando alguien llega a su núcleo: tres oleadas, y al limpiarlo se abre la bajada al siguiente y la reaparición del grupo baja con ellos. En la Cámara, la Madre del Pantano despierta cuando alguien llega al estanque (con Huesos limpio); al caer suelta el Fragmento de Marea.
 7. Atajos: `admin/templo/abrir_reja` y `cerrar_reja` (entrada y reja juntas), `admin/templo/reiniciar` (rearma todo), `admin/templo/guardian`, `admin/templo/nivel/<raices|lodo|huesos>/limpiar` y `rearmar`, `admin/jefe/madre` y `madre_cancelar`, `admin/construir/cancelar_<obra>`.

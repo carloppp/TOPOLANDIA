@@ -30,7 +30,7 @@ SELLOS = T.SELLOS_CRIPTA + [T.SELLO_GUARDIAN, T.ENTRADA] + list(T.SELLOS_NIVEL.v
 base_paso = hueco_o_paso.copy()
 for x1, y1, z1, x2, y2, z2 in SELLOS:
     hueco_o_paso[x1 + r.OX:x2 + r.OX + 1, y1 + r.OY:y2 + r.OY + 1, z1 + r.OZ:z2 + r.OZ + 1] = True
-ini = (0 + r.OX, T.HOND_FONDO + r.OY, 7 + r.OZ)
+ini = (T.INICIO[0] + r.OX, T.INICIO[1] + r.OY, T.INICIO[2] + r.OZ)
 
 
 def recorrer(paso):
