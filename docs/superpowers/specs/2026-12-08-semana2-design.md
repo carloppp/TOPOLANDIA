@@ -68,11 +68,11 @@ Cada día trae su Diario (libro) y su diálogo del Cartógrafo; el chat solo avi
 
 | Día | Fecha | Tema | Novedad | Señal nueva |
 |---|---|---|---|---|
-| 8 | Lun 21 | La Pescadora | Llega la Pescadora al muelle del pantano; al inicio solo cambia pescado/Perlas por Núcleos. Hard, monstruos +25 % vida y +15 % daño, `keep_inventory` apagado (`admin/semana2`). Diario con coordenadas del pantano. | *El agua está podrida*: ahogados también en ríos y pantanos, algunos con tridente |
-| 9 | Mar 22 | Perlas Abisales | Guardianes sueltan Perlas (5 %), ahogados élite siempre. El Diario marca el monumento más cercano. Tragamonedas "Marea" en el casino (premio de Perlas). | *Niebla del pantano*: de noche, en el pantano, Ceguera breve; las brujas tiran Lentitud |
-| 10 | Mié 23 | Primer foco | **Foco de Raíces**: miniarena, 3 oleadas de zombis y brujas. Al limpiarlo, la marea del Templo baja un tercio. La Pescadora empieza a hablar de "la Madre". | **Noche de Marea** (primera) |
+| 8 | Lun 21 | La Pescadora | Llega la Pescadora al muelle del pantano; al inicio solo cambia Perlas por Núcleos. Hard, monstruos +25 % vida y +15 % daño, `keep_inventory` apagado (`admin/semana2`). Diario con coordenadas del pantano. | *El agua está podrida*: ahogados también en ríos y pantanos, algunos con tridente |
+| 9 | Mar 22 | Perlas Abisales | Empieza la **Marea viva**: cada noche se abre un remolino con almejas de Perlas, y cada Perla que alguien saca le llega a todo el grupo. El Diario explica cómo funciona. Tragamonedas "Marea" en el casino (premio chico de Perlas). | *Niebla del pantano*: de noche, en el pantano, Ceguera breve; las brujas tiran Lentitud |
+| 10 | Mié 23 | Primer foco | **Foco de Raíces**: miniarena, 3 oleadas de zombis y brujas. Al limpiarlo, la marea del Templo baja un tercio. La Pescadora empieza a hablar de "la Madre". | **Noche de Marea** (primera; la Marea viva da el doble) |
 | 11 | Jue 24 | Marea | La Pescadora forja la armadura de **Marea** (Perlas + pieza de Cobre Cargado). **Foco de Lodo**: limos y ahogados, piso de lodo que frena. | *Creepers cargados* de vez en cuando |
-| 12 | Vie 25 | Noche de Marea | **Foco de Huesos**: esqueletos y el minijefe chico **Pescador Hueco**. Al limpiarlo la marea baja del todo y el Templo queda a la vista. Diario con coordenadas del Templo. | **Noche de Marea** (segunda) + *el pantano jala*: dentro del agua del pantano los ahogados arrastran hacia abajo |
+| 12 | Vie 25 | Noche de Marea | **Foco de Huesos**: esqueletos y el minijefe chico **Pescador Hueco**. Al limpiarlo la marea baja del todo y el Templo queda a la vista. Diario con coordenadas del Templo. | **Noche de Marea** (segunda; la Marea viva da el doble) + *el pantano jala*: dentro del agua del pantano los ahogados arrastran hacia abajo |
 | 13 | Sáb 26 | Preparación | Diario con lista de cosas (pociones de respiración, etc.), como el día 6. | *Temblores de agua*: charcos y columnas de burbujas que jalan en cuevas |
 | 14 | Dom 27 | El Templo Ahogado | Templo + Guardián Mohoso + Madre del Pantano en una sesión. Recompensa: Fragmento de Marea, cofre por jugador, llega el Forjador (gancho a la semana 3). | — |
 
@@ -106,10 +106,62 @@ y el rastro de partículas de ese foco se apaga. El foco aparece desde su día (
 ### La Pescadora y la armadura de Marea
 
 - Aparece el día 8 en un muelle junto al pantano (ancla en el mundo, como el Calderero).
-- Días 8 a 10: intercambios de farmeo (pescado, Perlas ↔ Núcleos).
+- Días 8 a 10: intercambio de farmeo (Perlas → Núcleos). Ya no cambia pescado por Perlas.
 - Día 11 en adelante: armadura de Marea. Cada pieza pide Perlas Abisales + la pieza de Cobre Cargado.
   Set: armadura 24 / dureza 18; bonus de set completo: Respiración acuática, Gracia del delfín, +4 corazones.
-- Unas 40 Perlas por set (punto de partida; se calibra en pruebas).
+- Unas **100 Perlas por set** (20 / 35 / 27 / 18 por casco, peto, grebas, botas), porque cada Perla que
+  encuentra el grupo le llega a todos (ver Marea viva). Punto de partida; se calibra en pruebas.
+
+### Marea viva (el farmeo de Perlas Abisales)
+
+Cambio del 8 dic (Carlo): las Perlas ya no salen de guardianes, monumentos ni ahogados élite. Salen de
+un evento de cada noche en el agua, y lo que encuentra uno lo reciben todos.
+
+**Enfoques considerados para el farmeo**
+
+| Opción | Por qué no / por qué sí |
+|---|---|
+| Granja de guardianes en un monumento (documento original) | Encontrar y vaciar un monumento puede tomar días; no tiene que ver con el pantano |
+| Pesca en el pantano, focos repetibles, ahogados élite, mezcla tipo Calderero | Buenas, pero sin evento propio; los ahogados se farmean con granja |
+| Naufragios, arqueología, tortugas, conchas de nautilo | Se agotan, son lentas o se farmean fácil |
+| **Marea viva** | Una cita de todas las noches en el agua, cooperativa y propia de la semana |
+
+**Cómo construirlo** (decidido: remolino al azar cerca de los jugadores, sin anclas)
+
+| Opción | Por qué no / por qué sí |
+|---|---|
+| Anclas de remolino + almejas al azar alrededor | Poco que preparar y cada marea distinta, pero siempre en los mismos 4 a 6 lugares |
+| Cada almeja con su ancla | Control total pero 20 a 30 anclas y mareas repetidas |
+| **Remolino al azar cerca de los jugadores** | Nada que preparar y sorprende cada noche; riesgo: puede caer lejos de medio grupo, se cuida buscando solo en zonas ya cargadas y con pocos intentos |
+
+**Cómo funciona**
+
+- **Desde el día 9**, en **cada noche del juego** (unas 5 por sesión de 2 h). `admin/dia/N` con N ≤ 8
+  la apaga.
+- **Sin anclas.** Al caer la noche se elige un jugador conectado al azar (en el Overworld, no en
+  espectador) y se busca agua de al menos ~6 bloques de profundidad a entre 24 y 64 bloques de él, solo
+  en chunks ya cargados (`if loaded`) y con un tope de unos 12 intentos repartidos en varios ticks
+  (Aternos). El centro del remolino queda como marker. Si no encuentra agua honda, se prueba con otro
+  jugador; si tampoco, esa noche no hay marea y el chat lo dice ("El mar está quieto esta noche").
+- Aviso en el chat al abrirse: "¡Marea viva! Se abrió un remolino en X, Z". Partículas de remolino en
+  la superficie y burbujas en el fondo.
+- En el fondo, alrededor del remolino, aparecen **3 almejas** y **1 almeja gigante**. Cada almeja es un
+  modelo (display) con una entidad de interacción; se busca el fondo bajando desde la superficie hasta
+  el primer bloque sólido, con tope de profundidad y reintento si cae en un hueco.
+  - **Almeja:** clic derecho y se abre: 1 Perla para el grupo.
+  - **Almeja gigante:** solo se abre si **dos jugadores** le hacen clic con menos de 1 s de diferencia
+    (como las palancas dobles); 2 Perlas para el grupo.
+  - En la **Noche de Marea** (días 10 y 12) todo da el doble.
+- Peligro: algunos ahogados (con tope) rondan el remolino; en la Noche de Marea, más.
+- **Espejo del grupo:** cada Perla que se abre le llega **a cada jugador**, incluidos los que no estén
+  conectados (la reciben al entrar). Se lleva con un marcador global de Perlas encontradas y uno por
+  jugador de Perlas recibidas; cada segundo, a quien tenga menos se le da la diferencia.
+- Chat al abrir: "Ana abrió una almeja: +1 Perla para todos".
+- Durante la marea una barra muestra solo la marea actual ("Marea viva: 3 Perlas"). **No hay contador
+  de la semana**, porque no todos están siempre.
+- Al amanecer la marea baja: las almejas que quedan se borran, sin botín.
+- Cuentas: unas 4 a 5 Perlas por marea × ~25 mareas del día 9 al 13 ≈ 100, el set completo antes del
+  Templo.
 
 ## El Templo Ahogado
 
@@ -209,6 +261,7 @@ pelea parecido al Fundidor. Suelta la llave de la Cámara.
 - `admin/foco/<raices|lodo|huesos>/limpiar` (para saltar un foco si hace falta)
 - `admin/jefe/madre`, `admin/jefe/madre_cancelar`, `admin/jefe/guardian`
 - `admin/habilitar_marea` (lo hace el día 11, como `habilitar_cobre`)
+- `admin/marea_viva/abrir` (abre una cerca del admin, para probar), `admin/marea_viva/cerrar` (la baja sin botín)
 
 ## Detalles resueltos en la revisión (mis decisiones)
 
@@ -221,8 +274,6 @@ pelea parecido al Fundidor. Suelta la llave de la Cámara.
   el interior a medio construir.
 - **Coordenadas con anclas, como en las Minas.** El admin se para en el pantano y corre
   `admin/construir/templo` y `admin/construir/focos`. El Diario lee las posiciones de las anclas.
-  Para el monumento (`/locate` no se puede leer desde una función), el admin se para encima y
-  corre `admin/monumento/aqui`, y el Diario del día 9 muestra esas coordenadas.
 - **`admin/dia/8` aplica la semana 2 adentro.** Pone Hard, apaga `keep_inventory`, habilita
   `topos_semana2` y aplica los modificadores. `admin/dia/7` o menos lo revierte (Normal y
   `keep_inventory` activado). Sigue siendo acumulativo.
@@ -238,6 +289,10 @@ pelea parecido al Fundidor. Suelta la llave de la Cámara.
 
 ## Decisiones mías (revisar)
 
+- Marea viva: 3 almejas + 1 gigante por marea, doble en la Noche de Marea, ahogados rondando, arranque
+  el día 9, precio de 100 Perlas por set, aviso con coordenadas en el chat.
+- El Casino sigue dando unas pocas Perlas personales, aparte del espejo del grupo.
+- Sale el intercambio de pescado por Perlas de la Pescadora (rompía el espejo del grupo).
 - Las Señales de la semana 1 **siguen activas** en la semana 2 (el mundo se endurece, como pide el documento).
 - La armadura de Marea **también es inmune a rayos** (para que cambiar de Cobre a Marea nunca castigue).
 - Los nombres de las subzonas nuevas del Templo (Cisterna de Raíces, Foso de Burbujas, Santuario Hundido,
