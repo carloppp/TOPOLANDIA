@@ -24,12 +24,8 @@ A_CX, A_CZ, A_PISO, A_ALTO, A_R = 0, 34, -52, 22, 22
 A_AGUA = -38                                   # última capa de agua del Atrio (arriba queda aire)
 ATRIO = (A_CX - A_R, A_PISO, A_CZ - A_R, A_CX + A_R, A_PISO + A_ALTO, A_CZ + A_R)
 POZO = (0, 22)                                 # (x, z) del pozo de bajada al Atrio
-# Marea: de arriba abajo, tres capas de la hondonada (la de abajo llega al fondo, y=-10). MAREA son los límites
-# de cada capa; el agua se pone solo en el aire esculpido de la hondonada (marea_cajas), nunca en el pantano.
-_CAPAS = [(-3, -1), (-6, -4), (-10, -7)]
-MAREA = [(-24, a, -22, 24, b, 14) for (a, b) in _CAPAS]
-# Sello de la puerta del frontón: prismarina mientras quede marea (así el agua no baja por la bajada)
-SELLO = (-3, HOND_FONDO, 9, 3, HOND_FONDO + 7, 9)
+# Entrada: plano de barreras en la puerta del frontón; se abre con admin/dia/14 (templo/reja/abrir)
+ENTRADA = (-3, HOND_FONDO, 9, 3, HOND_FONDO + 7, 9)
 # Reja: plano de barras en el túnel del fondo sur del Atrio
 REJA_Z = 60
 REJA = (-6, A_PISO, REJA_Z, 6, A_PISO + 8, REJA_Z)
@@ -402,6 +398,15 @@ def _atrio(r):
     r.caja(-6, A_PISO - 1, REJA_Z - 1, 6, A_PISO - 1, REJA_Z + 1, "minecraft:chiseled_stone_bricks")
 
 
+def _sellar_entrada(r):
+    x1, y1, z1, x2, y2, z2 = ENTRADA
+    for x in range(x1, x2 + 1):
+        for y in range(y1, y2 + 1):
+            for z in range(z1, z2 + 1):
+                if r.get(x, y, z) == "minecraft:air":
+                    r.put(x, y, z, "minecraft:barrier")
+
+
 def construir():
     """Arma la rejilla del Templo (Subida 1) y la deja en el módulo (`templo._r`)."""
     global _r
@@ -410,6 +415,7 @@ def construir():
     r.cascara(barreras_bajo=-12)
     _hondonada(r)
     _fronton(r)
+    _sellar_entrada(r)
     _atrio(r)
     _galeria_y_alas(r)
     _cripta(r)
@@ -424,18 +430,3 @@ def pasos():
 
 def rejilla():
     return _r or construir()
-
-
-def marea_cajas():
-    """Por capa (de arriba abajo): cajas (x1, y1, z1, x2, y2, z2) que cubren solo el aire de la hondonada."""
-    import numpy as np
-    r = rejilla()
-    xs = (np.arange(r.NX) - r.OX)[:, None, None]
-    ys = (np.arange(r.NY) - r.OY)[None, :, None]
-    zs = (np.arange(r.NZ) - r.OZ)[None, None, :]
-    base = (r.W == r.AIRE) & r.AIRE_C & (zs <= 14) & ~((np.abs(xs) <= 3) & (zs >= 9))
-    out = []
-    for (a, b) in _CAPAS:
-        cajas = r._mallado(base & (ys >= a) & (ys <= b))
-        out.append([(i - r.OX, j - r.OY, k - r.OZ, i2 - r.OX, j2 - r.OY, k2 - r.OZ) for (i, j, k, i2, j2, k2) in cajas])
-    return out

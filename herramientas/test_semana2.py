@@ -275,58 +275,19 @@ def test_escultor_cascara_y_pasos():
 
 def test_obra_generica():
     import re
-    t = fun("topos_semana2", "admin/construir/foco_raices")
+    t = fun("topos_semana2", "admin/construir/templo")
     assert "forceload add" in t
     fl = re.search(r"forceload add (.*)", t).group(1).split()
     assert len(fl) == 4, fl          # columnas: x1 z1 x2 z2
-    assert "schedule function topos:foco_raices/construir/" in fun("topos_semana2", "foco_raices/construir/medir")
-
-
-def test_focos_por_dia():
-    for fid, dia in (("raices", 10), ("lodo", 11), ("huesos", 12)):
-        r = fun("topos_semana2", f"focos/{fid}/revisar")
-        assert f"unless score #dia topos matches {dia}.." in r.splitlines()[0]
-
-
-def test_marea_no_se_duplica():
-    t = fun("topos_semana2", "focos/recalcular_marea")
-    assert "scoreboard players set #marea topos 0" in t
-    for fid in ("raices", "lodo", "huesos"):
-        assert f"if score #foco_{fid} topos matches 1 run scoreboard players add #marea topos 1" in t
-    c = fun("topos_semana2", "focos/raices/completar")
-    assert "#foco_raices topos matches 1 run return 0" in c.splitlines()[0]
-
-
-def test_foco_sin_ancla_avisa():
-    t = fun("topos_semana2", "focos/rastro")
-    assert "unless entity @e[type=minecraft:marker,tag=topos_a_templo" in t
-    d = fun("topos_semana2", "semana2/al_cambiar_dia")
-    assert "unless entity @e[type=minecraft:marker,tag=topos_a_foco_lodo" in d
-
-
-def test_focos_organicos():
-    import focos as F
-    for fid, foco in F.FOCOS.items():
-        x1, y1, z1, x2, y2, z2 = foco.CAJA
-        assert x2 - x1 >= 30 and z2 - z1 >= 30, fid  # miniarenas amplias
-
-
-def test_focos_mobs_en_equipo():
-    for fid in ("raices", "lodo", "huesos"):
-        for n in (1, 2):
-            assert "team join topos_foco" in fun("topos_semana2", f"focos/{fid}/ola{n}")
-    assert "max_health" in fun("topos_semana2", "focos/huesos/pescador")
+    assert "schedule function topos:templo/construir/" in fun("topos_semana2", "templo/construir/medir")
 
 
 def test_templo_exterior():
     import templo as T
     T.construir()
-    assert len(T.MAREA) == 3
+    assert not hasattr(T, "MAREA")
     x1, y1, z1, x2, y2, z2 = T.ATRIO
     assert x2 - x1 >= 40 and z2 - z1 >= 40 and y2 - y1 >= 20     # cisterna ~45x45, techo 22
-    m = fun("topos_semana2", "templo/marea/aplicar")
-    for k in range(3):
-        assert f"#marea topos matches {k + 1}.." in m
     d = fun("topos_semana2", "semana2/al_cambiar_dia")
     assert "if score #dia topos matches 14.. run function topos:templo/reja/abrir" in d
     assert "unless score #dia topos matches 14.. run function topos:templo/reja/cerrar" in d
@@ -404,10 +365,9 @@ def test_templo_sin_fugas():
 
 
 def test_templo_reintenta_si_no_esta_cargado():
-    m = fun("topos_semana2", "templo/marea/aplicar")
-    assert "unless loaded" in m and "scoreboard players operation #marea_ap topos = #marea topos" in m
+    assert "unless loaded" in fun("topos_semana2", "templo/reja/abrir")
     seg = fun("topos_semana2", "semana2/segundo")
-    assert "unless score #marea_ap topos = #marea topos run function topos:templo/marea/aplicar" in seg
+    assert "if score #dia topos matches 14.. unless score #reja_ap topos matches 1 run function topos:templo/reja/abrir" in seg
     fin = fun("topos_semana2", "templo/construir/fin")
     assert "tag @e[type=minecraft:marker,tag=topos_templo_origen,limit=1] add topos_a_templo" in fin
     assert "store result score #templo_x topos" in fin and "forceload add ~ ~" in fin
@@ -450,35 +410,10 @@ def test_revision_perla_no_colocable():
     assert "structure_void" not in "".join(G.PACKS["topos_semana2"].values())
 
 
-def test_revision_marea_solo_en_la_hondonada():
-    import templo as T
-    m = fun("topos_semana2", "templo/marea/aplicar")
-    r = T.rejilla()
-    for linea in m.splitlines():
-        if " fill " not in linea:
-            continue
-        x1, y1, z1, x2, y2, z2 = (int(v.lstrip("~") or 0) for v in linea.split(" fill ")[1].split()[:6])
-        for x in range(x1, x2 + 1):
-            for y in range(y1, y2 + 1):
-                for z in range(z1, z2 + 1):
-                    if not (-3 <= x <= 3 and z == 9):       # el sello de la puerta
-                        assert r.AIRE_C[x + r.OX, y + r.OY, z + r.OZ], (linea, x, y, z)
-    assert any("~-10" in l for l in m.splitlines() if " fill " in l)          # el fondo de la hondonada también
-    assert "prismarine_bricks" in m and "matches 3.." in m                     # sello de la puerta del frontón
-
-
 def test_revision_almejas_viejas_no_pagan():
     t = fun("topos_semana2", "marea_viva/tick")
     assert "unless score @s topos_mv_id = #mv_id topos" in t.splitlines()[1]
     assert "scoreboard players add #mv_id topos 1" in fun("topos_semana2", "marea_viva/abrir_aqui")
-
-
-def test_revision_ancla_de_foco_cargada():
-    fin = fun("topos_semana2", "foco_raices/construir/fin")
-    assert "forceload add ~ ~" in fin
-    a = fun("topos_semana2", "admin/construir/foco_raices")
-    assert "if score #foco_raices_lista topos matches 1 unless entity" in a
-    assert "scoreboard players set #foco_raices_lista topos 0" in fun("topos_semana2", "admin/foco/raices/aqui")
 
 
 def test_revision_pocion_del_botin():
@@ -501,6 +436,27 @@ def test_cofre_del_cartografo_se_repone():
     t = fun("topos_core", "buzon/segundo")
     assert ("unless entity @e[type=minecraft:interaction,tag=topos_buzon] "
             "at @e[type=minecraft:marker,tag=topos_a_buzon,limit=1] run function topos:buzon/aparecer") in t
+
+
+def test_sin_focos_ni_marea_por_tercios():
+    # Spec de la dungeon (8 dic): los focos de superficie y la marea que baja por tercios se quitan.
+    import templo as T
+    for pack, files in G.PACKS.items():
+        for ruta, txt_ in files.items():
+            assert "/focos/" not in ruta and "/foco_" not in ruta and "templo/marea" not in ruta, ruta
+            assert "#marea topos" not in txt_ and "#foco_" not in txt_, ruta
+    for nombre in ("MAREA", "SELLO", "marea_cajas"):
+        assert not hasattr(T, nombre), nombre
+    for d in (10, 11, 12):
+        assert "foco" not in " ".join(G.DIAS[d][2]).lower(), d
+        assert "foco" not in fun("topos_core", f"npc/cartografo/libro/{d}").lower(), d
+    assert not any("foco" in a[1] for a in G.AYUDA)
+    # El Pescador Hueco se muda al nivel de Huesos
+    assert "max_health" in fun("topos_semana2", "templo/huesos/pescador")
+    assert "function topos:templo/huesos/barra" in fun("topos_semana2", "semana2/segundo")
+    # La entrada del Templo queda sellada con barreras hasta el día 14, junto con la reja
+    assert "minecraft:air replace minecraft:barrier" in fun("topos_semana2", "templo/reja/abrir")
+    assert "minecraft:barrier replace minecraft:air" in fun("topos_semana2", "templo/reja/cerrar")
 
 
 def main():

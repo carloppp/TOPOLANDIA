@@ -543,15 +543,11 @@ AYUDA = [
     ("Día 3: habilitar armadura de Cobre Cargado", "topos:admin/habilitar_cobre"),
     ("Iniciar jefe", "topos:admin/jefe/"), ("Dar objetos", "topos:admin/dar/"),
     ("Cambiar semana", "topos:admin/semana"),
-    # Semana 2 (las de construir/templo/foco existen con topos_semana2 activo: día 8 en adelante)
+    # Semana 2 (las de construir/templo existen con topos_semana2 activo: día 8 en adelante)
     ("Semana 2: día 8..14", "topos:admin/dia/"),
     ("Semana 2: poner a la Pescadora en el muelle del estanque", "topos:npc/pescadora/al_muelle"),
     ("Semana 2: construir el Templo Ahogado (en el pantano, en tus pies)", "topos:admin/construir/templo"),
-    ("Semana 2: construir un foco en tus pies (raices, lodo, huesos)", "topos:admin/construir/foco_"),
-    ("Semana 2: reconstruir los focos ya puestos", "topos:admin/construir/focos"),
-    ("Semana 2: mover un foco a tus pies", "topos:admin/foco/"),
-    ("Semana 2: limpiar o rearmar un foco", "topos:admin/foco/"),
-    ("Semana 2: reja del Atrio", "topos:admin/templo/"),
+    ("Semana 2: entrada y reja del Templo, Guardián, reiniciar", "topos:admin/templo/"),
     ("Semana 2: ir al Templo", "topos:admin/construir/ir_templo"),
     ("Semana 2: cancelar una obra", "topos:admin/construir/cancelar_"),
     ("Día 11: habilitar armadura de Marea", "topos:admin/habilitar_marea"),
@@ -1363,19 +1359,19 @@ DIAS = {
         "Lo bonito: cada Perla que abre uno, le llega a todos, hasta a los que no estén conectados. La almeja gigante solo abre si dos le dan clic a la vez.",
         "Chisme del día: el Casino ya paga Perlas. No se gasten todo, ¿va?",
     ]),
-    10: ("Miércoles 23", "Primer foco", [
-        "Encontramos el primer foco de corrupción: el Foco de Raíces. Mientras siga vivo, la marea tapa la entrada del Templo Ahogado.",
-        "Límpienlo y el agua baja un tercio. Van a ver el rastro verde que sale de él hacia el Templo.",
-        "Y esta noche sube la marea. El agua no es segura: de cualquier charco salen ahogados. Nadie duerme.",
+    10: ("Miércoles 23", "Noche de Marea", [
+        "La Pescadora no deja de mirar el pantano. Dice que el agua está más verde cada día y que algo grande respira allá abajo.",
+        "Esta noche sube la marea. El agua no es segura: de cualquier charco salen ahogados. Nadie duerme.",
+        "Eso sí, en Noche de Marea las almejas de la Marea viva dan el doble. Valientes al agua, el resto cuidándoles la espalda.",
     ]),
     11: ("Jueves 24", "Marea", [
         "¡La Pescadora ya forja lo de Marea: armadura, espada y pico! Cada cosa pide Núcleos de Mar y la misma pieza de Cobre Cargado.",
         "Con el set completo respiran bajo el agua, nadan como delfines y tienen cuatro corazones extra. Y los rayos siguen sin hacerles nada.",
-        "Apareció el segundo foco, el Foco de Lodo. Ojo con el piso, que los frena.",
+        "Junten Perlas en la Marea viva y cámbienlas por Núcleos de Mar con la Pescadora: con eso se paga todo.",
     ]),
     12: ("Viernes 25", "Noche de Marea", [
-        "Último foco: el Foco de Huesos. Lo cuida el Pescador Hueco. Cuando caiga, la marea baja del todo y el Templo queda a la vista.",
-        "Les dejé en el Diario dónde está el Templo. La reja del fondo no abre hasta el domingo: ese día bajamos todos.",
+        "¡Encontramos el Templo Ahogado! Está hundido en el pantano y baja muchísimo: raíces, lodo, huesos... y al fondo, la Madre.",
+        "Les dejé en el Diario dónde está. La entrada está sellada hasta el domingo: ese día bajamos todos.",
         "Y esta noche vuelve a subir la marea. Ya saben: lejos del agua y juntitos.",
     ]),
     13: ("Sábado 26", "Preparación", [
@@ -1562,20 +1558,20 @@ LIBROS = {
                                        "• La gigante: dos jugadores a la vez."),
                                    _pg(("Chisme del día\\n\\n", "dark_red", True), "El ", ("Casino", "gold"),
                                        " ya paga Perlas.\\n\\n", ("No se gasten todo.", "dark_gray"))]),
-    10: ("Día 10 · Primer foco", [_pg(("Día 10 · Raíces\\n\\n", "dark_red", True),
-                                     "El ", ("Foco de Raíces", "dark_green"), " tapa el Templo.\\n\\n"
-                                     "• Límpienlo: la marea baja un tercio.\\n• Sigan el rastro verde.\\n\\n",
-                                     ("Esta noche sube la marea.", "dark_gray"))]),
+    10: ("Día 10 · Noche de Marea", [_pg(("Día 10 · Marea\\n\\n", "dark_red", True),
+                                        "Esta noche sube la marea.\\n\\n• Del agua salen ahogados.\\n• Nadie duerme.\\n"
+                                        "• La Marea viva da el doble.\\n\\n",
+                                        ("Juntitos y lejos del agua.", "dark_gray"))]),
     11: ("Día 11 · Marea", [_pg(("Día 11 · Marea\\n\\n", "dark_red", True),
-                               "¡Ya hay armadura de ", ("Marea", "dark_aqua"), "!\\n\\nPrecio: Perlas\\n+ la pieza de Cobre Cargado.\\n\\n",
+                               "¡Ya hay armadura de ", ("Marea", "dark_aqua"), "!\\n\\nPrecio: Núcleos de Mar\\n+ la pieza de Cobre Cargado.\\n\\n",
                                ("Set completo: respirar bajo el agua, delfín y +4 corazones.", "dark_gray")),
-                           _pg(("Foco de Lodo\\n\\n", "dark_red", True), "Segundo foco.\\nEl piso de lodo los frena.")]),
-    12: ("Día 12 · Noche de Marea", [_pg(("Día 12 · Huesos\\n\\n", "dark_red", True),
-                                        "El ", ("Foco de Huesos", "white"), " lo cuida el Pescador Hueco.\\n\\n",
+                           _pg(("Núcleos de Mar\\n\\n", "dark_red", True), "5 Perlas = 1 Núcleo\\ncon la Pescadora.")]),
+    12: ("Día 12 · Noche de Marea", [_pg(("Día 12 · El Templo\\n\\n", "dark_red", True),
+                                        "Lo encontramos, hundido en el pantano.\\n\\n",
                                         ("Templo:\\n", "dark_aqua", True),
                                         "X ", '{score:{name:"#templo_x",objective:"topos"},color:"gold"}',
                                         "  Z ", '{score:{name:"#templo_z",objective:"topos"},color:"gold"}',
-                                        "\\n\\n", ("La reja abre el domingo.", "dark_gray"))]),
+                                        "\\n\\n", ("La entrada abre el domingo.\\nEsta noche, otra marea.", "dark_gray"))]),
     13: ("Día 13 · Preparación", [_pg(("Día 13 · A prepararse\\n\\n", "dark_red", True),
                                      "• Armadura de Marea o pociones de respiración\\n• Curación y visión nocturna\\n"
                                      "• Manzanas doradas y tótems\\n• Escudo, arco, comida y bloques"),
@@ -1605,9 +1601,9 @@ LORE = {
     7: "Algo nos espera al fondo de las minas. Nadie baja solo, ¿va?",
     8: "El Capataz no era el único despierto. Al caer, el agua del pantano se puso verde y la Pescadora vio luces bajo la marea.",
     9: "Las Perlas Abisales guardan el frío del fondo del mar. Solo suben cuando la marea está viva, de noche. La Pescadora dice que con ellas el agua deja de ser enemiga.",
-    10: "Los focos son raíces de la Grieta que salieron a respirar. Cada uno tapa el Templo con su marea.",
+    10: "La marea de esta noche no es agua nada más. Algo la empuja desde abajo, desde donde se hundió el Templo.",
     11: "La Pescadora me contó de la Madre del Pantano: una bruja que se quedó abajo cuando el Templo se hundió. Nunca salió.",
-    12: "Con el último foco limpio, el agua va a bajar del todo. Lo que hay adentro lleva siglos esperando.",
+    12: "El Templo baja por raíces, lodo y huesos. Lo que hay hasta el fondo lleva siglos esperando.",
     13: "Mañana es el Templo. Si se separan, que sea en parejas. Y vuelvan todos.",
 }
 _LIBRO_SNBT = {}
@@ -3852,12 +3848,8 @@ def obra(nombre, pasos, caja, ancla_tag, pack, al_terminar, costura=None, arbol=
     fn(pack, f"admin/construir/ir_{nombre}", [f"tp @s {org}"])
 
 
-# --- Los tres focos de corrupción (v0.10.7) ---------------------------------------------------------------
-# Miniarenas hundidas cerca del pantano. Cada una se activa desde su día: alguien a ≤12 del centro empieza las
-# oleadas; si se van todos (≥34) se reinicia. Al limpiarla se rompe el núcleo, baja un tercio la marea del Templo
-# y se apaga su rastro de partículas.
-import focos as FO  # noqa: E402
-
+# --- El Pescador Hueco (minijefe del nivel de Huesos del Templo) ---------------------------------------------
+# Los focos de superficie y la marea que bajaba por tercios se quitaron (spec de la dungeon, 8 dic).
 TEMPLO_ANC = "@e[type=minecraft:marker,tag=topos_a_templo,limit=1]"
 S2_LOAD += [
     "team add topos_foco",
@@ -3866,128 +3858,11 @@ S2_LOAD += [
     "bossbar set topos:pescador color green",
     "bossbar set topos:pescador max 120",
     "bossbar set topos:pescador visible false",
-    "execute unless score #marea topos matches 0.. run scoreboard players set #marea topos 0",
-    "execute unless score #rastro_t topos matches 0.. run scoreboard players set #rastro_t topos 0",
 ]
-_CABEZA = {"raices": "minecraft:mangrove_roots", "lodo": "minecraft:mud", "huesos": "minecraft:bone_block"}
-
-
-def _mob_foco(fid, tipo):
-    tags = f'Tags:["topos_visto","topos_nuevo","topos_foco_mob","topos_fm_{fid}"],PersistenceRequired:1b'
-    casco = f',equipment:{{head:{{id:"{_CABEZA[fid]}",count:1}}}},drop_chances:{{head:0.0f}}'
-    return {
-        "z": f"summon minecraft:zombie ~ ~ ~ {{{tags}{casco}}}",
-        "w": f"summon minecraft:witch ~ ~ ~ {{{tags}}}",
-        "s": f"summon minecraft:slime ~ ~ ~ {{{tags},Size:1}}",
-        "d": f"summon minecraft:drowned ~ ~ ~ {{{tags}{casco}}}",
-        "k": f"summon minecraft:skeleton ~ ~ ~ {{{tags}{casco}}}",
-        "b": f"summon minecraft:bogged ~ ~ ~ {{{tags}{casco}}}",
-    }[tipo]
-
-
-_OLAS = {"raices": ["zzzw", "zzzww", "zzzzww"], "lodo": ["sssd", "sssdd", "ssssdd"], "huesos": ["kkkkk", "kkkbbb", "kk"]}
-for _fid, _fo in FO.FOCOS.items():
-    _anc = f"@e[type=minecraft:marker,tag=topos_a_foco_{_fid},limit=1]"
-    _f = f"focos/{_fid}"
-    obra(f"foco_{_fid}", _fo.pasos(), _fo.CAJA, f"topos_a_foco_{_fid}", S2, al_terminar=[
-        f"# Si el foco ya estaba limpio, el núcleo nuevo se rompe de una vez",
-        f"execute if score #foco_{_fid} topos matches 1 at {_anc} run {_fo.romper()[0]}",
-        "execute if score #focos_cadena topos matches 1 run schedule function topos:focos/cadena 40t replace",
-        f"# El chunk del ancla queda cargado: el foco siempre encuentra su ancla (oleadas, rastro, rearmar)",
-        f"execute at {_anc} run forceload add ~ ~",
-    ], arbol=_fo.ARBOL, titulo=_fo.NOMBRE)
-    S2_LOAD += [f"execute unless score #foco_{_fid} topos matches 0.. run scoreboard players set #foco_{_fid} topos 0",
-                f"execute unless score #fo_{_fid} topos matches 0.. run scoreboard players set #fo_{_fid} topos 0"]
-    _pts = _fo.puntos_olas()
-    for _n, _ola in enumerate(_OLAS[_fid], 1):
-        _lineas = [f"execute positioned ~{_pts[i % 6][0]} ~{_pts[i % 6][1]} ~{_pts[i % 6][2]} run {_mob_foco(_fid, t)}"
-                   for i, t in enumerate(_ola)]
-        if _fid == "huesos" and _n == 3:
-            _lineas.append(f"execute positioned ~ ~{FO.PISO} ~4 run function topos:focos/huesos/pescador")
-        fn(S2, f"{_f}/ola{_n}", _lineas + ["team join topos_foco @e[tag=topos_nuevo]",
-                                            "tag @e[tag=topos_nuevo] remove topos_nuevo"])
-    fn(S2, f"{_f}/revisar", [
-        f"execute unless score #dia topos matches {_fo.DIA}.. run return 0",
-        f"execute if score #foco_{_fid} topos matches 1 run return 0",
-        f"execute if score #fo_{_fid} topos matches 0 at {_anc} if entity @a[distance=..12,gamemode=!spectator,gamemode=!creative] run return run function topos:{_f}/iniciar",
-        f"execute if score #fo_{_fid} topos matches 1.. at {_anc} run function topos:{_f}/avanzar",
-    ])
-    fn(S2, f"{_f}/iniciar", [
-        f"scoreboard players set #fo_{_fid} topos 1",
-        f'title @a[distance=..34] subtitle {{text:"{_fo.NOMBRE}",color:"dark_green"}}',
-        'title @a[distance=..34] title {text:"Oleada 1",color:"red"}',
-        "playsound minecraft:event.raid.horn hostile @a[distance=..48] ~ ~ ~ 1 0.9",
-        f"function topos:{_f}/ola1",
-    ])
-    _final = "El Pescador Hueco" if _fid == "huesos" else "Oleada final"
-    fn(S2, f"{_f}/avanzar", [
-        f"execute unless entity @a[distance=..34,gamemode=!spectator] run return run function topos:{_f}/reiniciar",
-        f"execute if entity @e[tag=topos_fm_{_fid}] run return 0",
-        f"scoreboard players add #fo_{_fid} topos 1",
-        f"execute if score #fo_{_fid} topos matches 4.. run return run function topos:{_f}/completar",
-        f'execute if score #fo_{_fid} topos matches 2 run title @a[distance=..34] title {{text:"Oleada 2",color:"red"}}',
-        f'execute if score #fo_{_fid} topos matches 3 run title @a[distance=..34] title {{text:"{_final}",color:"dark_red"}}',
-        "playsound minecraft:event.raid.horn hostile @a[distance=..48] ~ ~ ~ 1 0.9",
-        f"execute if score #fo_{_fid} topos matches 2 run function topos:{_f}/ola2",
-        f"execute if score #fo_{_fid} topos matches 3 run function topos:{_f}/ola3",
-    ])
-    fn(S2, f"{_f}/reiniciar", [
-        f"kill @e[tag=topos_fm_{_fid}]",
-        f"scoreboard players set #fo_{_fid} topos 0",
-        "bossbar set topos:pescador visible false" if _fid == "huesos" else "# -",
-        msg("@a", f"Se fueron todos del {_fo.NOMBRE}: las oleadas empiezan de nuevo.", "red"),
-    ])
-    fn(S2, f"{_f}/completar", [
-        f"execute if score #foco_{_fid} topos matches 1 run return 0",
-        f"scoreboard players set #foco_{_fid} topos 1",
-        f"scoreboard players set #fo_{_fid} topos 0",
-        f"kill @e[tag=topos_fm_{_fid}]",
-        "bossbar set topos:pescador visible false" if _fid == "huesos" else "# -",
-        *_fo.romper(),
-        "summon minecraft:experience_orb ~ ~-4 ~ {Value:60}",
-        f'title @a[distance=..60] title {{text:"{_fo.NOMBRE} limpio",color:"green"}}',
-        f'tellraw @a [{PREFIX},{{selector:"@p[gamemode=!spectator]",color:"aqua"}},{{text:" cerró el {_fo.NOMBRE}. La marea del Templo baja.",color:"green"}}]',
-        "function topos:focos/recalcular_marea",
-        "function topos:templo/marea/aplicar",
-        msg("@a", "La marea bajó del todo: el frontón del Templo Ahogado queda a la vista.", "dark_aqua").replace(
-            "tellraw", "execute if score #marea topos matches 3 run tellraw", 1),
-    ])
-    fn(S2, f"{_f}/rearmar", [
-        f"kill @e[tag=topos_fm_{_fid}]",
-        f"scoreboard players set #foco_{_fid} topos 0",
-        f"scoreboard players set #fo_{_fid} topos 0",
-        *[f"execute at {_anc} run {c}" for c in _fo.nucleo()],
-    ])
-    fn(S2, f"admin/foco/{_fid}/limpiar", [
-        f"execute unless entity {_anc} run return run " + msg("@s", f"No hay {_fo.NOMBRE} cargado (constrúyelo o acércate).", "red"),
-        f"execute at {_anc} run function topos:{_f}/completar",
-    ])
-    fn(S2, f"admin/foco/{_fid}/reiniciar", [
-        f"function topos:{_f}/rearmar",
-        "function topos:focos/recalcular_marea",
-        "function topos:templo/marea/aplicar",
-        msg("@s", f"{_fo.NOMBRE} rearmado (núcleo puesto, sin limpiar).", "green"),
-    ])
-    fn(S2, f"admin/foco/{_fid}/aqui", [
-        f"# Mueve el {_fo.NOMBRE} a tus pies y lo construye ahí",
-        "execute if score #obra topos matches 1 run return run " + msg("@s", "Ya hay una obra en curso. Espera a que termine.", "red"),
-        f"execute at @e[type=minecraft:marker,tag=topos_a_foco_{_fid}] run forceload remove ~ ~",
-        f"kill @e[type=minecraft:marker,tag=topos_a_foco_{_fid}]",
-        f"scoreboard players set #foco_{_fid}_lista topos 0",
-        f"function topos:admin/construir/foco_{_fid}",
-    ])
-    S2_DIA += [
-        f"execute unless score #dia topos matches {_fo.DIA}.. run function topos:{_f}/rearmar",
-        f"execute if score #dia topos matches {_fo.DIA}.. unless score #foco_{_fid}_lista topos matches 1 "
-        f"unless entity @e[type=minecraft:marker,tag=topos_a_foco_{_fid}] run "
-        f'tellraw @a[gamemode=creative] [{PREFIX},{{text:"Falta el {_fo.NOMBRE}: párate cerca del pantano y usa /function topos:admin/construir/foco_{_fid}",color:"red"}}]',
-    ]
-    S2_SEGUNDO += [f"function topos:{_f}/revisar"]
-
-fn(S2, "focos/huesos/pescador", [
+fn(S2, "templo/huesos/pescador", [
     'summon minecraft:bogged ~ ~ ~ {CustomName:' + txt("El Pescador Hueco", "dark_aqua", bold=True)
     + ',CustomNameVisible:1b,PersistenceRequired:1b,CanPickUpLoot:0b,'
-    'Tags:["topos_visto","topos_nuevo","topos_jefe","topos_s2_jefe","topos_pescador","topos_foco_mob","topos_fm_huesos"],'
+    'Tags:["topos_visto","topos_nuevo","topos_jefe","topos_s2_jefe","topos_pescador","topos_templo_mob"],'
     'equipment:{mainhand:{id:"minecraft:trident",count:1},head:{id:"minecraft:chainmail_helmet",count:1}},'
     "drop_chances:{mainhand:0.0f,head:0.0f},"
     'attributes:[{id:"minecraft:max_health",base:120},{id:"minecraft:scale",base:1.4},'
@@ -3998,104 +3873,46 @@ fn(S2, "focos/huesos/pescador", [
     "bossbar set topos:pescador visible true",
     "playsound minecraft:entity.elder_guardian.curse hostile @a[distance=..48] ~ ~ ~ 1 0.7",
 ])
-fn(S2, "focos/huesos/barra", [
+fn(S2, "templo/huesos/barra", [
     "execute unless entity @e[tag=topos_pescador] run return run bossbar set topos:pescador visible false",
     "execute store result bossbar topos:pescador value run data get entity @e[tag=topos_pescador,limit=1] Health",
     "execute at @e[tag=topos_pescador,limit=1] run bossbar set topos:pescador players @a[distance=..48]",
 ])
-fn(S2, "focos/recalcular_marea", [
-    "# #marea = focos limpios (0..3); nunca se cuenta dos veces el mismo",
-    "scoreboard players set #marea topos 0",
-] + [f"execute if score #foco_{_fid} topos matches 1 run scoreboard players add #marea topos 1" for _fid in FO.FOCOS])
-# Rastro: cada 2 s, partículas verdes desde cada foco activo hasta el ancla del Templo (la Task 9 la mantiene
-# cargada con forceload, así que se encuentra aunque esté lejos).
-fn(S2, "focos/rastro", [
-    f"execute unless entity {TEMPLO_ANC} run return 0",
-] + [f"execute if score #dia topos matches {_fo.DIA}.. unless score #foco_{_fid} topos matches 1 "
-     f"at @e[type=minecraft:marker,tag=topos_a_foco_{_fid},limit=1] if entity @a[distance=..96] "
-     f"facing entity {TEMPLO_ANC} feet run function topos:focos/rastro_inicio" for _fid, _fo in FO.FOCOS.items()])
-fn(S2, "focos/rastro_inicio", ["scoreboard players set #rp topos 70", "function topos:focos/rastro_paso"])
-fn(S2, "focos/rastro_paso", [
-    "particle minecraft:dust{color:[0.3,0.95,0.35],scale:1.6} ~ ~1.5 ~ 0.2 0.2 0.2 0 2 force @a[distance=..64]",
-    "scoreboard players remove #rp topos 1",
-    "execute if score #rp topos matches 1.. unless entity @e[type=minecraft:marker,tag=topos_a_templo,distance=..5] "
-    "positioned ^ ^ ^3 run function topos:focos/rastro_paso",
-])
-S2_SEGUNDO += [
-    "execute if score #fo_huesos topos matches 3 run function topos:focos/huesos/barra",
-    "# El piso de lodo del Foco de Lodo frena",
-    f"execute if score #dia topos matches 11.. at @e[type=minecraft:marker,tag=topos_a_foco_lodo,limit=1] positioned ~-17 ~-9 ~-17 "
-    "as @a[dx=34,dy=6,dz=34,gamemode=!spectator,gamemode=!creative] at @s if block ~ ~-0.2 ~ minecraft:mud "
-    "run effect give @s minecraft:slowness 2 0 true",
-    "scoreboard players add #rastro_t topos 1",
-    "execute if score #rastro_t topos matches 2.. run function topos:focos/rastro",
-    "execute if score #rastro_t topos matches 2.. run scoreboard players set #rastro_t topos 0",
-]
-S2_DIA += ["function topos:focos/recalcular_marea", "function topos:templo/marea/aplicar"]
-# Construir los tres en cadena: cada uno en su ancla, o en tus pies el que no tenga (uno tras otro).
-fn(S2, "admin/construir/focos", [
-    "# Reconstruye, uno tras otro, los focos que ya tienen ancla. Los nuevos: admin/construir/foco_<id> donde te pares.",
-    "execute if score #obra topos matches 1 run return run " + msg("@s", "Ya hay una obra en curso. Espera a que termine.", "red"),
-    "scoreboard players set #focos_cadena topos 1",
-    "scoreboard players set #focos_i topos 0",
-    "function topos:focos/cadena",
-])
-fn(S2, "focos/cadena", [
-    "scoreboard players add #focos_i topos 1",
-] + [f"execute if score #focos_i topos matches {i} if entity @e[type=minecraft:marker,tag=topos_a_foco_{_fid}] "
-     f"run return run function topos:admin/construir/foco_{_fid}" for i, _fid in enumerate(FO.FOCOS, 1)] + [
-    f"execute if score #focos_i topos matches {i} run return run function topos:focos/cadena" for i in range(1, 4)] + [
-    "scoreboard players set #focos_cadena topos 0",
-    'tellraw @a[gamemode=creative] [{text:"[TOPOS] ",color:"gold"},{text:"Focos: los que faltan se construyen uno por uno donde te pares, con /function topos:admin/construir/foco_raices, foco_lodo o foco_huesos.",color:"yellow"}]',
-])
+S2_SEGUNDO += ["function topos:templo/huesos/barra"]
 
 
 # --- El Templo Ahogado, Subida 1 (v0.10.8): hondonada con la marea, frontón, bajada y Atrio inundado ------------
-# Origen = topos_templo_origen (en el pantano). Al terminar, el mismo marcador lleva topos_a_templo (el rastro de
-# los focos apunta ahí) y su chunk queda con forceload para que el rastro y la marea lo encuentren siempre.
+# Origen = topos_templo_origen (en el pantano). Al terminar, el mismo marcador lleva topos_a_templo y su chunk
+# queda con forceload para que la entrada y la reja se abran aunque nadie esté cerca.
 import templo as TP  # noqa: E402
 
 TEMPLO_ORIG = "@e[type=minecraft:marker,tag=topos_templo_origen,limit=1]"
 _EN_T = f"execute at {TEMPLO_ORIG} run "
-_MX1 = min(c[0] for c in TP.MAREA); _MX2 = max(c[3] for c in TP.MAREA)
-_MZ1 = min(c[2] for c in TP.MAREA); _MZ2 = max(c[5] for c in TP.MAREA)
 obra("templo", TP.pasos(), TP.CAJA, "topos_templo_origen", S2, al_terminar=[
     f"tag {TEMPLO_ORIG} add topos_a_templo",
     f"execute store result score #templo_x topos run data get entity {TEMPLO_ORIG} Pos[0]",
     f"execute store result score #templo_z topos run data get entity {TEMPLO_ORIG} Pos[2]",
     _EN_T + "forceload add ~ ~",
-    "scoreboard players set #marea_ap topos -1",
     "scoreboard players set #reja_ap topos -1",
     "function topos:templo/reiniciar",
 ], costura=_costura_eliptica((-24, 0, -24, 24, 0, 22), margen=8), arbol="minecraft:mangrove", titulo="El Templo Ahogado")
 _cab = [f"execute unless entity {TEMPLO_ORIG} run return 0"]
-fn(S2, "templo/marea/aplicar", _cab + [
-    "# Deja la marea según #marea (0..3 focos limpios): MAREA[0] es la capa de arriba. Si la zona no está cargada,",
-    "# no hace nada y semana2/segundo lo reintenta (compara #marea_ap con #marea).",
-] + [f"execute at {TEMPLO_ORIG} unless loaded ~{x} ~ ~{z} run return 0" for x in (_MX1, _MX2) for z in (_MZ1, _MZ2)] + [
-    "# Sello de la puerta: mientras quede marea, la puerta del frontón queda tapada (el agua no baja por la bajada)",
-    f"execute unless score #marea topos matches 3.. at {TEMPLO_ORIG} run fill ~{TP.SELLO[0]} ~{TP.SELLO[1]} ~{TP.SELLO[2]} ~{TP.SELLO[3]} ~{TP.SELLO[4]} ~{TP.SELLO[5]} minecraft:prismarine_bricks replace minecraft:air",
-    f"execute if score #marea topos matches 3.. at {TEMPLO_ORIG} run fill ~{TP.SELLO[0]} ~{TP.SELLO[1]} ~{TP.SELLO[2]} ~{TP.SELLO[3]} ~{TP.SELLO[4]} ~{TP.SELLO[5]} minecraft:air replace minecraft:prismarine_bricks",
-] + [
-    c for k, cajas in enumerate(TP.marea_cajas()) for (x1, y1, z1, x2, y2, z2) in cajas for c in (
-        f"execute unless score #marea topos matches {k + 1}.. at {TEMPLO_ORIG} run fill ~{x1} ~{y1} ~{z1} ~{x2} ~{y2} ~{z2} minecraft:water replace minecraft:air",
-        f"execute if score #marea topos matches {k + 1}.. at {TEMPLO_ORIG} run fill ~{x1} ~{y1} ~{z1} ~{x2} ~{y2} ~{z2} minecraft:air replace minecraft:water")
-] + [
-    f"execute unless score #marea_ap topos matches -1 unless score #marea_ap topos = #marea topos at {TEMPLO_ORIG} run "
-    "playsound minecraft:ambient.underwater.exit master @a[distance=..80] ~ ~ ~ 2 0.5",
-    "scoreboard players operation #marea_ap topos = #marea topos",
-])
 _RX1, _RY1, _RZ1, _RX2, _RY2, _RZ2 = TP.REJA
 _REJA = f"~{_RX1} ~{_RY1} ~{_RZ1} ~{_RX2} ~{_RY2} ~{_RZ2}"
-_reja_cargada = [f"execute at {TEMPLO_ORIG} unless loaded ~{x} ~ ~{_RZ1} run return 0" for x in (_RX1, _RX2)]
+_ENTRADA = "~{} ~{} ~{} ~{} ~{} ~{}".format(*TP.ENTRADA)
+_reja_cargada = [f"execute at {TEMPLO_ORIG} unless loaded ~{x} ~ ~{z} run return 0"
+                 for x, z in ((_RX1, _RZ1), (_RX2, _RZ1), (TP.ENTRADA[0], TP.ENTRADA[2]), (TP.ENTRADA[3], TP.ENTRADA[5]))]
 fn(S2, "templo/reja/abrir", _cab + _reja_cargada + [
     _EN_T + f"fill {_REJA} minecraft:water replace minecraft:iron_bars",
+    "# La entrada del frontón: barreras hasta el día 14",
+    _EN_T + f"fill {_ENTRADA} minecraft:air replace minecraft:barrier",
     "execute if score #reja_ap topos matches 0 run " + msg("@a", "Se oye un golpe de metal bajo el pantano: la reja del Atrio del Templo se abrió.", "dark_aqua"),
     "scoreboard players set #reja_ap topos 1",
 ])
 fn(S2, "templo/reja/cerrar", _cab + _reja_cargada + [
     _EN_T + f"fill {_REJA} minecraft:iron_bars[waterlogged=true] replace minecraft:water",
     _EN_T + f"fill {_REJA} minecraft:iron_bars replace minecraft:air",
+    _EN_T + f"fill {_ENTRADA} minecraft:barrier replace minecraft:air",
     "scoreboard players set #reja_ap topos 0",
 ])
 fn(S2, "admin/templo/abrir_reja", ["function topos:templo/reja/abrir",
@@ -4107,13 +3924,11 @@ S2_DIA += [
     "execute unless score #dia topos matches 14.. run function topos:templo/reja/cerrar",
 ]
 S2_SEGUNDO += [
-    "# Marea y reja: si el Templo no estaba cargado cuando cambiaron, se aplican apenas se cargue",
-    "execute unless score #marea_ap topos = #marea topos run function topos:templo/marea/aplicar",
+    "# Entrada y reja: si el Templo no estaba cargado cuando cambiaron, se aplican apenas se cargue",
     "execute if score #dia topos matches 14.. unless score #reja_ap topos matches 1 run function topos:templo/reja/abrir",
     "execute unless score #dia topos matches 14.. unless score #reja_ap topos matches 0 run function topos:templo/reja/cerrar",
 ]
-S2_LOAD += ["execute unless score #marea_ap topos matches -1.. run scoreboard players set #marea_ap topos -1",
-            "execute unless score #reja_ap topos matches -1.. run scoreboard players set #reja_ap topos -1",
+S2_LOAD += ["execute unless score #reja_ap topos matches -1.. run scoreboard players set #reja_ap topos -1",
             "execute unless score #llave_hundida topos matches 0.. run scoreboard players set #llave_hundida topos 0",
             "execute unless score #llave_seca topos matches 0.. run scoreboard players set #llave_seca topos 0",
             "execute unless score #guardian_mohoso topos matches 0.. run scoreboard players set #guardian_mohoso topos 0",
