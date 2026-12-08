@@ -6,10 +6,10 @@ Campaña cooperativa de 3 semanas para **Minecraft Java 26.3** (formato de datap
 |---|---|---|
 | `topos_core` | Cartógrafo, diario de misión, Calderero, armadura de Cobre Cargado, anclas y funciones de admin | Siempre |
 | `topos_semana1` | Las Minas Olvidadas (construidas por código), Esquirlas de Rayo, mineros corruptos, trampas, palancas, placas, oleadas, El Fundidor y el Capataz Hueco | Días 1 a 7 |
-| `topos_semana2` | Templo Ahogado, Madre del Pantano, Pescadora y armadura de Marea | Día 8 (en desarrollo) |
+| `topos_semana2` | Pescadora, armadura de Marea, Perlas Abisales, Señales de la semana 2, Noche de Marea, los tres focos y el Templo Ahogado | Días 8 a 14 (`admin/dia/8` lo activa) |
 | `topos_semana3` | Fortaleza de Ceniza, Señor de la Grieta, Forjador y armadura de Ceniza | Día 15 (en desarrollo) |
 
-Versión actual: **0.6.5**.
+Versión actual: **0.10.0**.
 
 ## Estructura del repositorio
 
@@ -17,7 +17,8 @@ Versión actual: **0.6.5**.
 generar_datapacks.py   # fuente única: genera todos los packs
 minas.py               # escultor de Las Minas Olvidadas (montaña, dungeon, puertas, estatua)
 herramientas/          # simulador para revisar la mina (vistas, recorrido, fugas, picado entre zonas)
-dist/                  # zips listos para subir (topos_core.zip, topos_semana1.zip)
+dist/                  # zips listos para subir (topos_core.zip, topos_semana1.zip, topos_semana2.zip)
+herramientas/test_semana2.py  # pruebas del generador: python herramientas/test_semana2.py
 docs/                  # diseño de la campaña y de la mina
 servidor/              # datapacks de terceros y propios traducidos al español (26.3)
 ```
@@ -29,7 +30,7 @@ pip install numpy pillow
 python3 generar_datapacks.py
 ```
 
-Eso crea `salida/topos_core.zip` y `salida/topos_semana1.zip`. Después se copian a `dist/` y se hace commit.
+Eso crea `salida/topos_core.zip`, `salida/topos_semana1.zip` y `salida/topos_semana2.zip`. Después se copian a `dist/` y se hace commit.
 
 ## Las Minas Olvidadas
 

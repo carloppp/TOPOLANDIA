@@ -2,7 +2,7 @@
 """Genera los datapacks de TOPOS (Topolandia) para Minecraft Java 26.3 (formato 121).
 
 Uso: python3 generar_datapacks.py <carpeta_salida>
-Crea <salida>/topos_core.zip y <salida>/topos_semana1.zip (y las carpetas sin comprimir).
+Crea <salida>/topos_core.zip, <salida>/topos_semana1.zip y <salida>/topos_semana2.zip (y las carpetas sin comprimir).
 
 Todo el contenido vive en el namespace `topos`. El core nunca llama directamente a
 funciones de las semanas: usa los tags #topos:segundo y #topos:diagnostico, que cada
@@ -16,7 +16,7 @@ import sys
 import zipfile
 
 FORMATO = 121
-VERSION = "0.9.14"
+VERSION = "0.10.0"
 
 PACKS = {}
 
@@ -261,6 +261,8 @@ tag_fn(C, "minecraft", "load", ["topos:load", "topos:casino/load"])
 tag_fn(C, "topos", "segundo", ["topos:dia/segundo", "topos:buzon/segundo", "topos:campamento/sin_explosiones", "topos:campamento/basureros",
                                "topos:casino/monedas"])
 tag_fn(C, "topos", "diagnostico", [])
+# Cada pack semanal se engancha aquí para reaccionar al cambio de día (admin/dia/N lo llama al final)
+tag_fn(C, "topos", "dia", [])
 
 fn(C, "load", [
     "scoreboard objectives add topos dummy",
@@ -1259,7 +1261,7 @@ for _d, (_fecha, _tema, _pars) in DIAS.items():
                  "tag @a remove topos_marcado",
                  "scoreboard players set #luna_senal topos 0"]
     # Día 6: la Bocamina (X Z) va en el Diario; /function topos:dia/revelar_bocamina la dice en el chat si hace falta
-    _cmd += ["function topos:npc/cartografo/ofertas"]
+    _cmd += ["function topos:npc/cartografo/ofertas", "function #topos:dia"]
     fn(C, f"admin/dia/{_d}", _cmd)
 
 fn(C, "admin/dia/0", [
@@ -2929,6 +2931,36 @@ fn(S, "admin/minas/ayuda", [
     'tellraw @s {text:"  /function topos:admin/minas/reiniciar",color:"gray"}',
     'tellraw @s {text:"  /function topos:admin/minas/abrir_<pozo|capilla|galerias|deposito|fosa|sellada> (y cerrar_...)",color:"gray"}',
 ])
+
+
+# ===========================================================================
+# SEMANA 2 · La corrupción se extiende (días 8 a 14)
+# Diseño: docs/superpowers/specs/2026-12-08-semana2-design.md
+# ===========================================================================
+S2 = "topos_semana2"
+js(S2, "pack.mcmeta", {"pack": {
+    "description": [{"text": "TOPOS semana 2", "color": "dark_aqua"},
+                    {"text": f" v{VERSION}\nEl Templo Ahogado", "color": "gray"}],
+    "min_format": FORMATO, "max_format": FORMATO}})
+tag_fn(S2, "minecraft", "load", ["topos:semana2/load"])
+tag_fn(S2, "topos", "segundo", ["topos:semana2/segundo"])
+tag_fn(S2, "topos", "diagnostico", ["topos:semana2/diagnostico"])
+tag_fn(S2, "topos", "dia", ["topos:semana2/al_cambiar_dia"])
+S2_LOAD = ["scoreboard objectives add topos dummy"]
+S2_SEGUNDO = []
+S2_DIA = ["# Reacciona a admin/dia/N (acumulativo): deja el mundo como corresponde a #dia"]
+fn(S2, "semana2/diagnostico", [f'tellraw @s {{text:"  topos_semana2 v{VERSION}",color:"dark_aqua"}}'])
+
+# (aquí van las secciones de la semana 2; al final, _cerrar_semana2() escribe load/segundo/al_cambiar_dia)
+
+
+def _cerrar_semana2():
+    fn(S2, "semana2/load", S2_LOAD)
+    fn(S2, "semana2/segundo", S2_SEGUNDO or ["# (vacío)"])
+    fn(S2, "semana2/al_cambiar_dia", S2_DIA)
+
+
+_cerrar_semana2()
 
 
 # ---------------------------------------------------------------------------
