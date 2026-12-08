@@ -379,7 +379,6 @@ fn(C, "admin/iniciar_campana", [
     'title @a title {text:"Acto I",color:"gold",bold:true}',
     'title @a subtitle {text:"El valle despierta",color:"gray"}',
     "execute as @a at @s run playsound minecraft:event.raid.horn master @s ~ ~ ~ 1 1",
-    msg("@a", "¡Vayan a saludar al Cartógrafo en el spawn! Clic derecho para hablarle."),
 ])
 fn(C, "admin/semana1", [
     "scoreboard players set #semana topos 1",
@@ -583,7 +582,6 @@ fn(C, "admin/habilitar_cobre", [
     "execute as @e[type=minecraft:villager,tag=topos_calderero] at @s run function topos:npc/calderero/aparecer_completo",
     "title @a title {text:\"Cobre Cargado\",color:\"#E0884A\"}",
     'title @a subtitle {text:"El Calderero ya forja armadura, espada y pico",color:"gray"}',
-    msg("@a", "¡El Calderero ya forja armadura, espada y pico de Cobre Cargado! Llévenle núcleos y la pieza de netherita, y listo.", "gold"),
     "execute as @a at @s run playsound minecraft:block.anvil.use master @s ~ ~ ~ 1 0.8",
 ])
 fn(C, "admin/deshabilitar_cobre", [
@@ -1190,7 +1188,7 @@ DIAS = {
         "Si llegan vivos al amanecer, hay premio. ¡Ustedes pueden!",
     ]),
     6: ("Sábado 19", "Preparación", [
-        "¡Encontré la Bocamina de las Minas Olvidadas! Les dejé el camino en el chat. El ascensor está arruinado: llévenle 64 lingotes de hierro.",
+        "¡Encontré la Bocamina de las Minas Olvidadas! Les apunté dónde está en el Diario. El ascensor está arruinado: llévenle 64 lingotes de hierro.",
         "Lo que hay abajo no perdona, en serio. Bajen con armadura y armas encantadas (netherita o Cobre Cargado), escudo y arco o ballesta con bastantes flechas.",
         "Lleven pociones de curación, regeneración, fuerza y resistencia al fuego, manzanas doradas y todos los tótems que tengan. Y comida buena, bloques y antorchas.",
         "Dejen en el Campamento lo que no quieran perder y repártanse las pociones. Mañana bajamos todos.",
@@ -1224,10 +1222,9 @@ for _d, (_fecha, _tema, _pars) in DIAS.items():
         f'title @a title {{text:"Día {_d}",color:"gold",bold:true}}',
         f'title @a subtitle {{text:"{_tema}",color:"gray"}}',
         "execute as @a at @s run playsound minecraft:event.raid.horn master @s ~ ~ ~ 0.8 1.2",
-        msg("@a", f"{_fecha}: {_tema}. Su Diario de hoy ya está en el cofre de la Torre del Cartógrafo."),
+        "# En el chat solo se avisa del Diario nuevo (v0.9.13): noticias, Señales y Bocamina están en el Diario",
+        msg("@a", "✦ ¡Hay un Diario nuevo esperándolos en la Torre del Cartógrafo!", "gold"),
     ]
-    if _d in SENALES:
-        _cmd += ['tellraw @a [{text:"✦ Señal de las Minas: ",color:"dark_red",bold:true},{text:"' + SENALES[_d] + '",color:"red",bold:false}]']
     # Acumulativo (v0.9.10): cada día deja el mundo como si se hubieran jugado todos los anteriores,
     # y al volver atrás quita lo de los días posteriores. Así da igual el orden.
     _cmd = ["execute unless score #acto topos matches 1.. run function topos:admin/iniciar_campana",
@@ -1246,9 +1243,6 @@ for _d, (_fecha, _tema, _pars) in DIAS.items():
                  f"{_CALD} as @e[type=minecraft:villager,tag=topos_calderero,distance=..1] run tp @s ~ ~ ~ 0 0"]
     else:
         _cmd += ["kill @e[tag=topos_calderero]"]
-    if _d == 2:
-        _cmd += [msg("@a", "¡Llegó el Calderero al Campamento! Les cambia Engranajes y cobre oxidado por Núcleos.", "gold"),
-                 msg("@a", "¡Abrió el Casino sobre el camino sur! 1 diamante = 3 fichas.", "gold")]
     if _d == 3:
         _cmd += ["function topos:admin/habilitar_cobre"]
     elif _d > 3:
@@ -1264,8 +1258,7 @@ for _d, (_fecha, _tema, _pars) in DIAS.items():
                  "execute if score #luna_senal topos matches 1 run effect clear @a[tag=topos_marcado] minecraft:glowing",
                  "tag @a remove topos_marcado",
                  "scoreboard players set #luna_senal topos 0"]
-    if _d >= 6:
-        _cmd += ["function topos:dia/revelar_bocamina"]
+    # Día 6: la Bocamina (X Z) va en el Diario; /function topos:dia/revelar_bocamina la dice en el chat si hace falta
     _cmd += ["function topos:npc/cartografo/ofertas"]
     fn(C, f"admin/dia/{_d}", _cmd)
 
