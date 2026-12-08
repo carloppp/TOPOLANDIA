@@ -18,6 +18,8 @@ mejor botín.
 - Se construye con **un comando** (`admin/construir/templo`), por pasos, como las Minas.
 - Cada nivel más difícil que el anterior; el botín mejora al bajar.
 - Entrada y Atrio fieles a las imágenes de la guía.
+- **Más grande en todo** (pedido de Carlo): el pantano alrededor se amplía, la dungeon crece y la
+  entrada es lo más imponente de la campaña (ver *Escala* abajo).
 - **Barreras**: nadie entra antes de tiempo. La entrada queda sellada hasta `admin/dia/14`; cada
   bajada entre niveles, hasta romper el núcleo del nivel.
 
@@ -45,7 +47,7 @@ mejor botín.
 
 | # | Nivel | Cómo se ve | Enemigos | Para pasar |
 |---|---|---|---|---|
-| 1 | **Entrada** | Frontón escalonado de ladrillo de barro, piedra musgosa y prismarina oscura, medio hundido en el pantano; pilares, cornisas, faroles de alma en cadenas, enredaderas (como `1-entrada`) | — | Barreras hasta el día 14 |
+| 1 | **Entrada** | Frontón monumental escalonado de ladrillo de barro, piedra musgosa y prismarina oscura, medio hundido en el pantano; pilares, cornisas, faroles de alma en cadenas, enredaderas (como `1-entrada`) | — | Barreras hasta el día 14 |
 | 2 | **Atrio inundado** | Nave bajo el agua: columnas de piedra musgosa con franja de barro, piso de piedra con linternas de mar en cuadrícula, algas, raíces de mangle, cofres hundidos, columna de burbujas que sube a la salida (como `3-atrio_inundado`) | Ahogados | Nadar hasta la salida |
 | 3 | **Nivel de Raíces** | Caverna grande con raíces de mangle gigantes que bajan del techo y núcleo verde | Zombis, ahogados, brujas | Romper el núcleo (oleadas) |
 | 4 | **Nivel de Lodo** | Pirámide de lodo y ladrillo de barro, piso de lodo que frena, charcos hondos | Limos, ahogados | Romper el núcleo (oleadas) |
@@ -54,7 +56,18 @@ mejor botín.
 
 - Cada nivel tiene un **punto de reaparición** del grupo (como la Antecámara de las Minas).
 - **Cofres**: varios por nivel (más que hoy), con tablas de botín por nivel `templo/t1..t4` que mejoran al bajar.
-- Duración: ~2 h con la Madre.
+
+## Escala
+
+- **Pantano ampliado**: la obra esculpe su propio pantano alrededor de la entrada, de ~120 bloques de
+  diámetro: agua baja y turbia, islas de lodo, mangles grandes con raíces, nenúfares, niebla. Se une
+  con el terreno real con la costura de siempre.
+- **Entrada imponente**: frontón de ~45 de ancho y ~35 de alto sobre el agua, en gradas, con una
+  calzada de pilares hundidos que llega hasta él, dos torres laterales y la puerta de ~9×11 con los
+  faroles en cadenas. Se ve de lejos, sobre los mangles.
+- **Dungeon más grande**: planta de unos **240 × 220** bloques y unos **90 de profundidad** desde el
+  pantano (antes ~190 × 170 y 75). Naves de 13 a 17 de ancho, salas con techos de 15 a 35.
+- Duración: 2 a 2,5 h con la Madre.
 
 ## Perlas Abisales (Marea viva)
 
@@ -65,6 +78,6 @@ mejor botín.
 
 ## Lo que queda a quien construye
 
-- Medidas exactas de cada nivel, dentro de la regla de estilo y del tamaño de referencia del spec (~190×170, ~75 de profundo).
+- Medidas exactas de cada nivel, dentro de la regla de estilo y de la *Escala* de arriba.
 - Cuántos cofres por nivel y su contenido exacto, siempre mejorando al bajar.
 - Cuántas Perlas por almeja y cuántas almejas exactas, cumpliendo "menos por noche que hoy".
