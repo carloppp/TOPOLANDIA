@@ -16,7 +16,7 @@ import sys
 import zipfile
 
 FORMATO = 121
-VERSION = "0.10.7"
+VERSION = "0.10.8"
 
 PACKS = {}
 
@@ -3672,7 +3672,7 @@ def obra(nombre, pasos, caja, ancla_tag, pack, al_terminar, costura=None, arbol=
         "scoreboard players set #obra topos 0",
         f"scoreboard players set #{nombre}_lista topos 1",
     ] + list(al_terminar) + [
-        f'tellraw @a[gamemode=creative] [{PREFIX},{{text:"{titulo} está lista.",color:"green"}}]',
+        f'tellraw @a[gamemode=creative] [{PREFIX},{{text:"Obra lista: {titulo}.",color:"green"}}]',
         "execute as @a[gamemode=creative] at @s run playsound minecraft:block.anvil.use master @s ~ ~ ~ 1 0.8",
     ])
     fn(pack, f"admin/construir/cancelar_{nombre}", [
@@ -3695,8 +3695,6 @@ def obra(nombre, pasos, caja, ancla_tag, pack, al_terminar, costura=None, arbol=
 import focos as FO  # noqa: E402
 
 TEMPLO_ANC = "@e[type=minecraft:marker,tag=topos_a_templo,limit=1]"
-# La marea del Templo (tapón de agua del Atrio). La Task 9 la llena con los /fill de verdad.
-fn(S2, "templo/marea/aplicar", ["# Ajusta el agua del Atrio a #marea (0..3 focos limpios)"])
 S2_LOAD += [
     "team add topos_foco",
     "team modify topos_foco friendlyFire false",
@@ -3882,6 +3880,77 @@ fn(S2, "focos/cadena", [
     "scoreboard players set #focos_cadena topos 0",
     'tellraw @a[gamemode=creative] [{text:"[TOPOS] ",color:"gold"},{text:"Focos: los que faltan se construyen uno por uno donde te pares, con /function topos:admin/construir/foco_raices, foco_lodo o foco_huesos.",color:"yellow"}]',
 ])
+
+
+# --- El Templo Ahogado, Subida 1 (v0.10.8): hondonada con la marea, frontón, bajada y Atrio inundado ------------
+# Origen = topos_templo_origen (en el pantano). Al terminar, el mismo marcador lleva topos_a_templo (el rastro de
+# los focos apunta ahí) y su chunk queda con forceload para que el rastro y la marea lo encuentren siempre.
+import templo as TP  # noqa: E402
+
+TEMPLO_ORIG = "@e[type=minecraft:marker,tag=topos_templo_origen,limit=1]"
+_EN_T = f"execute at {TEMPLO_ORIG} run "
+_MX1 = min(c[0] for c in TP.MAREA); _MX2 = max(c[3] for c in TP.MAREA)
+_MZ1 = min(c[2] for c in TP.MAREA); _MZ2 = max(c[5] for c in TP.MAREA)
+obra("templo", TP.pasos(), TP.CAJA, "topos_templo_origen", S2, al_terminar=[
+    f"tag {TEMPLO_ORIG} add topos_a_templo",
+    f"execute store result score #templo_x topos run data get entity {TEMPLO_ORIG} Pos[0]",
+    f"execute store result score #templo_z topos run data get entity {TEMPLO_ORIG} Pos[2]",
+    _EN_T + "forceload add ~ ~",
+    "scoreboard players set #marea_ap topos -1",
+    "scoreboard players set #reja_ap topos -1",
+], costura=_costura_eliptica((-24, 0, -24, 24, 0, 22), margen=8), arbol="minecraft:mangrove", titulo="El Templo Ahogado")
+_cab = [f"execute unless entity {TEMPLO_ORIG} run return 0"]
+fn(S2, "templo/marea/aplicar", _cab + [
+    "# Deja la marea según #marea (0..3 focos limpios): MAREA[0] es la capa de arriba. Si la zona no está cargada,",
+    "# no hace nada y semana2/segundo lo reintenta (compara #marea_ap con #marea).",
+] + [f"execute at {TEMPLO_ORIG} unless loaded ~{x} ~ ~{z} run return 0" for x in (_MX1, _MX2) for z in (_MZ1, _MZ2)] + [
+    c for k, (x1, y1, z1, x2, y2, z2) in enumerate(TP.MAREA) for c in (
+        f"execute unless score #marea topos matches {k + 1}.. at {TEMPLO_ORIG} run fill ~{x1} ~{y1} ~{z1} ~{x2} ~{y2} ~{z2} minecraft:water replace minecraft:air",
+        f"execute if score #marea topos matches {k + 1}.. at {TEMPLO_ORIG} run fill ~{x1} ~{y1} ~{z1} ~{x2} ~{y2} ~{z2} minecraft:air replace minecraft:water")
+] + [
+    f"execute unless score #marea_ap topos matches -1 unless score #marea_ap topos = #marea topos at {TEMPLO_ORIG} run "
+    "playsound minecraft:ambient.underwater.exit master @a[distance=..80] ~ ~ ~ 2 0.5",
+    "scoreboard players operation #marea_ap topos = #marea topos",
+])
+_RX1, _RY1, _RZ1, _RX2, _RY2, _RZ2 = TP.REJA
+_REJA = f"~{_RX1} ~{_RY1} ~{_RZ1} ~{_RX2} ~{_RY2} ~{_RZ2}"
+_reja_cargada = [f"execute at {TEMPLO_ORIG} unless loaded ~{x} ~ ~{_RZ1} run return 0" for x in (_RX1, _RX2)]
+fn(S2, "templo/reja/abrir", _cab + _reja_cargada + [
+    _EN_T + f"fill {_REJA} minecraft:water replace minecraft:iron_bars",
+    "execute if score #reja_ap topos matches 0 run " + msg("@a", "Se oye un golpe de metal bajo el pantano: la reja del Atrio del Templo se abrió.", "dark_aqua"),
+    "scoreboard players set #reja_ap topos 1",
+])
+fn(S2, "templo/reja/cerrar", _cab + _reja_cargada + [
+    _EN_T + f"fill {_REJA} minecraft:iron_bars[waterlogged=true] replace minecraft:water",
+    _EN_T + f"fill {_REJA} minecraft:iron_bars replace minecraft:air",
+    "scoreboard players set #reja_ap topos 0",
+])
+fn(S2, "admin/templo/abrir_reja", ["function topos:templo/reja/abrir",
+                                   msg("@s", "Reja del Atrio abierta (si el Templo está cargado). admin/dia/13 o menos la vuelve a cerrar.", "green")])
+fn(S2, "admin/templo/cerrar_reja", ["function topos:templo/reja/cerrar",
+                                    msg("@s", "Reja del Atrio cerrada (si el Templo está cargado).", "green")])
+S2_DIA += [
+    "execute if score #dia topos matches 14.. run function topos:templo/reja/abrir",
+    "execute unless score #dia topos matches 14.. run function topos:templo/reja/cerrar",
+]
+S2_SEGUNDO += [
+    "# Marea y reja: si el Templo no estaba cargado cuando cambiaron, se aplican apenas se cargue",
+    "execute unless score #marea_ap topos = #marea topos run function topos:templo/marea/aplicar",
+    "execute if score #dia topos matches 14.. unless score #reja_ap topos matches 1 run function topos:templo/reja/abrir",
+    "execute unless score #dia topos matches 14.. unless score #reja_ap topos matches 0 run function topos:templo/reja/cerrar",
+]
+S2_LOAD += ["execute unless score #marea_ap topos matches -1.. run scoreboard players set #marea_ap topos -1",
+            "execute unless score #reja_ap topos matches -1.. run scoreboard players set #reja_ap topos -1"]
+# Botín T1 del Atrio (cofres entre raíces, bajo el agua)
+js(S2, f"data/topos/loot_table/templo/t1.json", {"type": "minecraft:chest", "pools": [
+    {"rolls": {"type": "minecraft:uniform", "min": 4, "max": 6}, "entries": [
+        it("minecraft:prismarine_shard", 20, 3, 8), it("minecraft:prismarine_crystals", 15, 2, 6),
+        it("minecraft:iron_ingot", 15, 2, 6), it("minecraft:gold_ingot", 10, 1, 4), it("minecraft:cooked_salmon", 15, 2, 5),
+        it("minecraft:experience_bottle", 10, 1, 4), it("minecraft:arrow", 10, 6, 16)]},
+    {"rolls": 1, "entries": [VACIO(60), it("minecraft:nautilus_shell", 20),
+                             {"type": "minecraft:item", "name": "minecraft:potion", "weight": 20,
+                              "functions": [{"function": "minecraft:set_potion", "id": "minecraft:water_breathing"}]}]},
+]})
 
 
 # (aquí van las secciones de la semana 2; al final, _cerrar_semana2() escribe load/segundo/al_cambiar_dia)

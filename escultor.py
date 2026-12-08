@@ -306,7 +306,7 @@ class Rejilla:
         return len(PRIORIDAD) - 3
 
     def comandos(self):
-        barrera, solidos, aire, fragiles = [], [], [], []
+        barrera, solidos, aire, agua, fragiles = [], [], [], [], []
         for i in np.unique(self.W):
             if i == 0:
                 continue
@@ -315,6 +315,8 @@ class Rejilla:
                 barrera += [self._cmd(c, n) for c in self._mallado(self.W == i)]
             elif i == self.AIRE:
                 aire += [self._cmd(c, n) for c in self._mallado(self.W == i)]
+            elif i == self.AGUA:        # en cajas, después de muros y aire (ya hay dónde contenerla)
+                agua += [self._cmd(c, n) for c in self._mallado(self.W == i)]
             elif fragil(n):
                 for (a, b, c) in np.argwhere(self.W == i):
                     orden = -b if ("vine" in n or "chain" in n or "roots" in n) else b
@@ -323,7 +325,7 @@ class Rejilla:
             else:
                 solidos += [self._cmd(c, n) for c in self._mallado(self.W == i)]
         fragiles.sort(key=lambda t: (t[0], t[1]))
-        return barrera, solidos, aire, [f[2] for f in fragiles], [(1, e) for e in self.ENT]
+        return barrera, solidos, aire, agua, [f[2] for f in fragiles], [(1, e) for e in self.ENT]
 
     def pasos(self, max_bloques=120000, max_cmds=600):
         out = []

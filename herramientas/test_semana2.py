@@ -235,6 +235,47 @@ def test_focos_mobs_en_equipo():
     assert "max_health" in fun("topos_semana2", "focos/huesos/pescador")
 
 
+def test_templo_exterior():
+    import templo as T
+    T.construir()
+    assert len(T.MAREA) == 3
+    x1, y1, z1, x2, y2, z2 = T.ATRIO
+    assert x2 - x1 >= 40 and z2 - z1 >= 40 and y2 - y1 >= 20     # cisterna ~45x45, techo 22
+    m = fun("topos_semana2", "templo/marea/aplicar")
+    for k in range(3):
+        assert f"#marea topos matches {k + 1}.." in m
+    d = fun("topos_semana2", "semana2/al_cambiar_dia")
+    assert "if score #dia topos matches 14.. run function topos:templo/reja/abrir" in d
+    assert "unless score #dia topos matches 14.. run function topos:templo/reja/cerrar" in d
+
+
+def test_templo_sin_fugas():
+    import subprocess
+    r = subprocess.run([sys.executable, "herramientas/validar_templo.py"], capture_output=True, text=True)
+    assert "fugas bajo tierra: 0" in r.stdout, r.stdout + r.stderr
+    assert "Atrio alcanzable: si  reja alcanzable: si" in r.stdout, r.stdout
+
+
+def test_templo_reintenta_si_no_esta_cargado():
+    m = fun("topos_semana2", "templo/marea/aplicar")
+    assert "unless loaded" in m and "scoreboard players operation #marea_ap topos = #marea topos" in m
+    seg = fun("topos_semana2", "semana2/segundo")
+    assert "unless score #marea_ap topos = #marea topos run function topos:templo/marea/aplicar" in seg
+    fin = fun("topos_semana2", "templo/construir/fin")
+    assert "tag @e[type=minecraft:marker,tag=topos_templo_origen,limit=1] add topos_a_templo" in fin
+    assert "store result score #templo_x topos" in fin and "forceload add ~ ~" in fin
+
+
+def test_escultor_agua_en_rellenos():
+    import escultor as E
+    r = E.Rejilla(-10, 10, -15, 0, -10, 10, semilla=3)
+    r.caverna(0, -12, 0, 6, 6, 8, estilo="templo", agua_hasta=-8)
+    r.cascara()
+    todo = [c for p in r.pasos() for c in p]
+    assert any(c.startswith("fill") and c.endswith("minecraft:water") for c in todo)
+    assert sum(1 for c in todo if c.startswith("setblock") and c.endswith("minecraft:water")) < 40
+
+
 def main():
     filtro = sys.argv[1] if len(sys.argv) > 1 else ""
     pruebas = [(n, f) for n, f in sorted(globals().items()) if n.startswith("test_") and filtro in n]
