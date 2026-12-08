@@ -9,13 +9,14 @@ funciones de las semanas: usa los tags #topos:segundo y #topos:diagnostico, que 
 pack semanal amplía. Así, desactivar una semana no rompe el core.
 """
 import json
+import math
 import os
 import shutil
 import sys
 import zipfile
 
 FORMATO = 121
-VERSION = "0.9.0"
+VERSION = "0.9.2"
 
 PACKS = {}
 
@@ -265,6 +266,8 @@ fn(C, "load", [
     "scoreboard objectives add topos dummy",
     "scoreboard objectives add topos_t dummy",
     "scoreboard players set #2 topos 2",
+    "scoreboard players set #1000 topos 1000",
+    "scoreboard objectives add topos_alt dummy",
     "scoreboard players set #4 topos 4",
     "scoreboard players set #64 topos 64",
     "scoreboard players set #160 topos 160",
@@ -584,19 +587,162 @@ fn(C, "admin/deshabilitar_cobre", [
 # --- Campamento del spawn (se construye por código, ver campamento.py) -----------------
 import campamento as CAMP  # noqa: E402
 
+# --- Ajuste al terreno real ------------------------------------------------------------------
+# Las obras (Campamento, montaña de las Minas) se adaptan al terreno del servidor:
+#  1) medir: la altura del origen pasa a ser la MEDIANA del suelo real en el área (sonda + histograma);
+#  2) costura: cada columna de una franja alrededor de la obra se lleva de la altura del borde de la
+#     obra a la del terreno real con una curva suave (rellena con tierra o rebaja la loma), quita los
+#     árboles cortados y vuelve a poner pasto, flores y algún árbol.
+SONDA = "@e[type=minecraft:marker,tag=topos_sonda,limit=1]"
+fn(C, "terreno/preparar", [
+    "# Corre en el origen de la obra: limpia el histograma y deja la sonda",
+    "scoreboard players reset * topos_alt",
+    "scoreboard players set #n topos 0",
+    "kill @e[type=minecraft:marker,tag=topos_sonda]",
+    'summon minecraft:marker ~ ~ ~ {Tags:["topos_sonda"]}',
+])
+fn(C, "terreno/muestra", [
+    "# Corre posicionado sobre el suelo real (positioned over motion_blocking_no_leaves)",
+    f"tp {SONDA} ~ ~ ~",
+    f"execute store result storage topos:terreno y int 1 run data get entity {SONDA} Pos[1]",
+    "function topos:terreno/contar with storage topos:terreno",
+    "scoreboard players add #n topos 1",
+])
+fn(C, "terreno/contar", ["$scoreboard players add #a$(y) topos_alt 1"])
+fn(C, "terreno/mediana", [
+    "# Deja en #oy la mediana de las alturas medidas",
+    "scoreboard players operation #mit topos = #n topos",
+    "scoreboard players operation #mit topos /= #2 topos",
+    "scoreboard players set #acc topos 0",
+    "scoreboard players set #oy topos -64",
+    "data modify storage topos:terreno y set value -64",
+    "function topos:terreno/mediana_paso with storage topos:terreno",
+])
+fn(C, "terreno/mediana_paso", [
+    "$execute if score #a$(y) topos_alt matches 1.. run scoreboard players operation #acc topos += #a$(y) topos_alt",
+    "execute if score #acc topos > #mit topos run return 1",
+    "execute if score #oy topos matches 320.. run return 0",
+    "scoreboard players add #oy topos 1",
+    "execute store result storage topos:terreno y int 1 run scoreboard players get #oy topos",
+    "function topos:terreno/mediana_paso with storage topos:terreno",
+])
+fn(C, "terreno/col", [
+    "# Corre en el origen de la obra (#oy = su Y). x z: columna relativa; he: altura del borde (primer aire,",
+    "# relativa); w: 0 = como el borde .. 1000 = como el terreno real; c: 1 si es camino.",
+    "$data merge storage topos:terreno {x:$(x),z:$(z),c:$(c)}",
+    "# Árboles de la columna fuera (si no, quedan troncos cortados)",
+    "$fill ~$(x) ~-20 ~$(z) ~$(x) ~60 ~$(z) minecraft:air replace #minecraft:logs",
+    "$fill ~$(x) ~-20 ~$(z) ~$(x) ~60 ~$(z) minecraft:air replace #minecraft:leaves",
+    f"$execute positioned ~$(x) ~ ~$(z) positioned over motion_blocking_no_leaves run tp {SONDA} ~ ~ ~",
+    f"execute store result score #hr topos run data get entity {SONDA} Pos[1]",
+    "scoreboard players operation #hr topos -= #oy topos",
+    "$scoreboard players set #h topos $(he)",
+    "scoreboard players operation #d topos = #hr topos",
+    "scoreboard players operation #d topos -= #h topos",
+    "$scoreboard players set #w topos $(w)",
+    "scoreboard players operation #d topos *= #w topos",
+    "scoreboard players operation #d topos /= #1000 topos",
+    "scoreboard players operation #h topos += #d topos",
+    "execute store result storage topos:terreno h int 1 run scoreboard players get #h topos",
+    "execute store result storage topos:terreno hr int 1 run scoreboard players get #hr topos",
+    "scoreboard players operation #g topos = #h topos",
+    "scoreboard players remove #g topos 1",
+    "execute store result storage topos:terreno g int 1 run scoreboard players get #g topos",
+    "scoreboard players remove #g topos 1",
+    "execute store result storage topos:terreno g2 int 1 run scoreboard players get #g topos",
+    "scoreboard players operation #h2 topos = #h topos",
+    "scoreboard players add #h2 topos 2",
+    "execute store result storage topos:terreno h2 int 1 run scoreboard players get #h2 topos",
+    "execute if score #hr topos > #h topos run function topos:terreno/cortar with storage topos:terreno",
+    "execute if score #hr topos < #h topos run function topos:terreno/rellenar with storage topos:terreno",
+    "execute if data storage topos:terreno {c:1} run return run function topos:terreno/camino with storage topos:terreno",
+    "execute unless score #hr topos = #h topos run function topos:terreno/decorar with storage topos:terreno",
+])
+fn(C, "terreno/cortar", [
+    "# La loma real está más alta: se rebaja y queda pasto arriba",
+    "$fill ~$(x) ~$(h) ~$(z) ~$(x) ~$(hr) ~$(z) minecraft:air",
+    "$setblock ~$(x) ~$(g) ~$(z) minecraft:grass_block",
+    "$setblock ~$(x) ~$(g2) ~$(z) minecraft:dirt",
+])
+fn(C, "terreno/rellenar", [
+    "# El terreno real está más bajo: rampa de tierra con pasto",
+    "$fill ~$(x) ~$(hr) ~$(z) ~$(x) ~$(g2) ~$(z) minecraft:dirt",
+    "$setblock ~$(x) ~$(g) ~$(z) minecraft:grass_block",
+])
+fn(C, "terreno/camino", [
+    "$setblock ~$(x) ~$(g) ~$(z) minecraft:coarse_dirt",
+    "$fill ~$(x) ~$(h) ~$(z) ~$(x) ~$(h2) ~$(z) minecraft:air",
+])
+fn(C, "terreno/decorar", [
+    "execute store result score #r topos run random value 1..100",
+    "$execute if score #r topos matches 1..24 run setblock ~$(x) ~$(h) ~$(z) minecraft:short_grass",
+    "$execute if score #r topos matches 25..26 run setblock ~$(x) ~$(h) ~$(z) minecraft:poppy",
+    "$execute if score #r topos matches 27..28 run setblock ~$(x) ~$(h) ~$(z) minecraft:dandelion",
+    "$execute if score #r topos matches 29 run setblock ~$(x) ~$(h) ~$(z) minecraft:fern",
+    "$execute if score #r topos matches 30 run place feature $(a) ~$(x) ~$(h) ~$(z)",
+])
+
+
+def terreno_muestras(radio_min, radio_max, paso, esc_z=1.0):
+    """Puntos (x, z) en una rejilla dentro del anillo, para medir la altura del suelo."""
+    out = []
+    for x in range(-radio_max, radio_max + 1, paso):
+        for z in range(-radio_max, radio_max + 1, paso):
+            if radio_min <= math.hypot(x, z * esc_z) <= radio_max:
+                out.append((x, z))
+    return out
+
+
+def terreno_medir_cmds(origen, muestras):
+    return ([f"execute at {origen} run function topos:terreno/preparar"]
+            + [f"execute at {origen} positioned ~{x} ~ ~{z} positioned over motion_blocking_no_leaves run function topos:terreno/muestra"
+               for (x, z) in muestras]
+            + ["function topos:terreno/mediana"])
+
+
+def terreno_costura(ns, origen, columnas, arbol, siguiente, por_paso=180, pack=None):
+    """Crea <ns>/costura/cNNN con las columnas (x, z, he, w, c); la última agenda `siguiente`."""
+    grupos = [columnas[i:i + por_paso] for i in range(0, len(columnas), por_paso)]
+    for i, g in enumerate(grupos):
+        sig = (f"schedule function topos:{ns}/costura/c{i + 1:03d} 3t replace" if i + 1 < len(grupos)
+               else f"schedule function {siguiente} 3t replace")
+        cab = [f"execute unless entity {origen} run return 0",
+               f'data modify storage topos:terreno a set value "{arbol}"',
+               f"execute store result score #oy topos run data get entity {origen} Pos[1]"]
+        fn(pack or C, f"{ns}/costura/c{i:03d}", cab + [
+            f"execute at {origen} run function topos:terreno/col {{x:{x},z:{z},he:{he},w:{w},c:{c}}}"
+            for (x, z, he, w, c) in g] + [sig])
+    return len(grupos)
+
 CAMP_ORIGEN = "@e[type=minecraft:marker,tag=topos_camp_origen,limit=1]"
 _camp_pasos = CAMP.construir()
-_BASU_MARCAS = ["kill @e[type=minecraft:marker,tag=topos_basurero]"] + [
+_BASU_MARCAS = [
+    "# Quita los basureros viejos del Campamento (ahora solo hay en el casino)",
+    f"execute at {CAMP_ORIGEN} positioned ~{CAMP.CASINO[0]} ~ ~{CAMP.CASINO[1]} as @e[type=minecraft:marker,tag=topos_basurero,distance=16..] at @s if block ~ ~ ~ minecraft:hopper run setblock ~ ~ ~ minecraft:air",
+    "kill @e[type=minecraft:marker,tag=topos_basurero]"] + [
     f'execute at {CAMP_ORIGEN} run summon minecraft:marker ~{x + 0.5} ~{y} ~{z + 0.5} {{Tags:["topos_ancla_camp","topos_basurero"]}}'
     for (x, y, z) in CAMP.BASUREROS_XYZ]
 for _i, _cmds in enumerate(_camp_pasos):
     _sig = ([f"schedule function topos:campamento/construir/p{_i + 1} 5t replace"] if _i + 1 < len(_camp_pasos)
             else ["schedule function topos:campamento/construir/fin 5t replace"])
     fn(C, f"campamento/construir/p{_i}", [f"execute at {CAMP_ORIGEN} run {c}" for c in _cmds] + _sig)
+_CAMP_FL = CAMP.RT + CAMP.COSTURA_ANCHO + 2
+_N_CAMP_COST = terreno_costura("campamento", CAMP_ORIGEN, [(x, z, he, w, 0) for (x, z, he, w) in CAMP.COSTURA],
+                               "minecraft:oak", "topos:campamento/construir/p0")
+fn(C, "campamento/construir/medir", [
+    "# Pone el origen a la altura mediana del suelo real (así se rellena y se corta lo mínimo)",
+    f"execute unless entity {CAMP_ORIGEN} run return 0",
+] + terreno_medir_cmds(CAMP_ORIGEN, terreno_muestras(0, CAMP.RT, 6)) + [
+    f"execute as {CAMP_ORIGEN} store result entity @s Pos[1] double 1 run scoreboard players get #oy topos",
+    f'tellraw @a[gamemode=creative] [{PREFIX},{{text:"Suelo del Campamento: Y=",color:"gold"}},{{score:{{name:"#oy",objective:"topos"}},color:"aqua"}},{{text:" (mediana de ",color:"gold"}},{{score:{{name:"#n",objective:"topos"}},color:"aqua"}},{{text:" puntos)",color:"gold"}}]',
+    "# Primero la costura (quita árboles del borde y une con el terreno), después el Campamento",
+    "schedule function topos:campamento/costura/c000 5t replace",
+])
 _sx, _sy, _sz = CAMP.SPAWN
 fn(C, "campamento/construir/fin", [
     f"execute at {CAMP_ORIGEN} run kill @e[type=minecraft:item,distance=..{CAMP.RT + 12}]",
-    f"execute at {CAMP_ORIGEN} run forceload remove ~-{CAMP.RT} ~-{CAMP.RT} ~{CAMP.RT} ~{CAMP.RT}",
+    f"execute at {CAMP_ORIGEN} run forceload remove ~-{_CAMP_FL} ~-{_CAMP_FL} ~{_CAMP_FL} ~{_CAMP_FL}",
+    "kill @e[type=minecraft:marker,tag=topos_sonda]",
     "kill @e[type=minecraft:marker,tag=topos_a_cartografo]",
     "kill @e[type=minecraft:marker,tag=topos_a_calderero]",
     "kill @e[type=minecraft:marker,tag=topos_a_spawn]",
@@ -622,46 +768,47 @@ fn(C, "admin/construir/campamento", [
     f"# Construye el Campamento de Topolandia y su entorno ({2 * CAMP.RT + 1}x{2 * CAMP.RT + 1}) con centro en tus pies. Párate en terreno más o menos plano.",
     "# Si quedó una obra a medias, se cancela y se empieza de nuevo",
 ] + [f"schedule clear topos:campamento/construir/p{_i}" for _i in range(len(_camp_pasos))] + [
+    f"schedule clear topos:campamento/costura/c{_i:03d}" for _i in range(_N_CAMP_COST)] + [
+    "schedule clear topos:campamento/construir/medir",
     "schedule clear topos:campamento/construir/fin",
     "kill @e[type=minecraft:marker,tag=topos_camp_origen]",
     'execute align xyz run summon minecraft:marker ~ ~ ~ {Tags:["topos_camp_origen"]}',
-    f"execute at {CAMP_ORIGEN} run forceload add ~-{CAMP.RT} ~-{CAMP.RT} ~{CAMP.RT} ~{CAMP.RT}",
+    f"execute at {CAMP_ORIGEN} run forceload add ~-{_CAMP_FL} ~-{_CAMP_FL} ~{_CAMP_FL} ~{_CAMP_FL}",
     "scoreboard players set #camp_obra topos 1",
-    msg("@s", "Construyendo el Campamento y su entorno... (unos 15 segundos, no te muevas)", "gold"),
-    "schedule function topos:campamento/construir/p0 40t replace",
+    msg("@s", "Construyendo el Campamento y su entorno... (unos 30 segundos, no te muevas). Se ajusta solo a la altura del terreno.", "gold"),
+    "schedule function topos:campamento/construir/medir 40t replace",
 ])
 fn(C, "admin/construir/ir_campamento", [f"tp @s {CAMP_ORIGEN}"])
 
 # --- Casino: Salón de la Fortuna ------------------------------------------------------------
 # Tragamonedas: 1 Ficha de oro por tirada. Siempre hay premio. Cada tirada sale 3/3 (premio
 # completo) o 2/3 (premio a medias). Cada categoría sortea entre varios premios. Sobre 1000:
-#   minerales 3/3 140 · 2/3 110 | metales 3/3 130 · 2/3 100        (común 48 %)
-#   libro encantado 3/3 175 · objeto de diamante encantado 2/3 170 (medio 34.5 %)
-#   comida dorada 3/3 30 · 2/3 60 | tótem 3/3 40 · 2/3 5 diamantes 25 (raro 15.5 %)
-#   épico 2/3 manzana de Notch + 3 fragmentos de netherita 15 · 3/3 Núcleo 5 (2 %)
+#   (v0.9.2: cantidades en punto medio y lo mejor mucho más raro, para no romper la progresión)
+#   minerales 3/3 300 · 2/3 180 | metales 3/3 190 · 2/3 130        (común 80 %)
+#   libro encantado 3/3 70 · objeto de hierro encantado 2/3 60      (medio 13 %)
+#   comida dorada 3/3 25 · 2/3 30 | tótem 3/3 5 · 2/3 3 diamantes 6  (raro 6.6 %)
+#   épico 2/3 manzana de Notch + 1 fragmento de netherita 3 · 3/3 Núcleo 1 (0.4 %)
 CASINO_TABLA = [  # (código, límite acumulado)
-    (1, 140), (2, 250), (3, 380), (4, 480), (5, 655), (6, 825),
-    (7, 855), (8, 915), (9, 955), (10, 980), (12, 995), (11, 1000)]
+    (1, 300), (2, 480), (3, 670), (4, 800), (5, 870), (6, 930),
+    (7, 955), (8, 985), (9, 990), (10, 996), (12, 999), (11, 1000)]
 SIMBOLOS = ["minecraft:coal", "minecraft:iron_ingot", "minecraft:enchanted_book", "minecraft:golden_apple",
             "minecraft:totem_of_undying", "minecraft:echo_shard"]
 GANADOR = "@a[tag=topos_ganador,limit=1]"
-LIBROS = ['"minecraft:mending":1', '"minecraft:unbreaking":3', '"minecraft:efficiency":5', '"minecraft:fortune":3',
-          '"minecraft:looting":3', '"minecraft:protection":4', '"minecraft:sharpness":5', '"minecraft:feather_falling":4',
-          '"minecraft:silk_touch":1', '"minecraft:power":5', '"minecraft:respiration":3', '"minecraft:depth_strider":3',
+LIBROS = ['"minecraft:mending":1', '"minecraft:unbreaking":3', '"minecraft:efficiency":4', '"minecraft:fortune":2',
+          '"minecraft:looting":2', '"minecraft:protection":3', '"minecraft:sharpness":4', '"minecraft:feather_falling":4',
+          '"minecraft:silk_touch":1', '"minecraft:power":4', '"minecraft:respiration":3', '"minecraft:depth_strider":3',
           '"minecraft:infinity":1', '"minecraft:thorns":3', '"minecraft:sweeping_edge":3', '"minecraft:swift_sneak":2']
-OBJETOS = [  # diamante con encantamientos de nivel medio
-    'minecraft:diamond_pickaxe[enchantments={"minecraft:efficiency":3,"minecraft:unbreaking":2}]',
-    'minecraft:diamond_sword[enchantments={"minecraft:sharpness":3,"minecraft:unbreaking":2}]',
-    'minecraft:diamond_axe[enchantments={"minecraft:efficiency":3,"minecraft:sharpness":2}]',
-    'minecraft:diamond_shovel[enchantments={"minecraft:efficiency":3,"minecraft:unbreaking":2}]',
-    'minecraft:diamond_helmet[enchantments={"minecraft:protection":2,"minecraft:respiration":2}]',
-    'minecraft:diamond_chestplate[enchantments={"minecraft:protection":2,"minecraft:unbreaking":2}]',
-    'minecraft:diamond_leggings[enchantments={"minecraft:protection":2,"minecraft:unbreaking":2}]',
-    'minecraft:diamond_boots[enchantments={"minecraft:feather_falling":3,"minecraft:protection":2}]',
-    'minecraft:bow[enchantments={"minecraft:power":3,"minecraft:punch":1,"minecraft:unbreaking":2}]',
-    'minecraft:crossbow[enchantments={"minecraft:quick_charge":2,"minecraft:piercing":3}]',
-    'minecraft:trident[enchantments={"minecraft:loyalty":2,"minecraft:impaling":2}]',
-    'minecraft:fishing_rod[enchantments={"minecraft:luck_of_the_sea":3,"minecraft:lure":2}]',
+OBJETOS = [  # hierro con encantamientos medios (nada de diamante)
+    'minecraft:iron_pickaxe[enchantments={"minecraft:efficiency":3,"minecraft:unbreaking":2}]',
+    'minecraft:iron_sword[enchantments={"minecraft:sharpness":3,"minecraft:unbreaking":2}]',
+    'minecraft:iron_axe[enchantments={"minecraft:efficiency":3,"minecraft:unbreaking":2}]',
+    'minecraft:iron_helmet[enchantments={"minecraft:protection":2,"minecraft:respiration":1}]',
+    'minecraft:iron_chestplate[enchantments={"minecraft:protection":2,"minecraft:unbreaking":2}]',
+    'minecraft:iron_leggings[enchantments={"minecraft:protection":2,"minecraft:unbreaking":2}]',
+    'minecraft:iron_boots[enchantments={"minecraft:feather_falling":2,"minecraft:protection":2}]',
+    'minecraft:bow[enchantments={"minecraft:power":3,"minecraft:unbreaking":2}]',
+    'minecraft:crossbow[enchantments={"minecraft:quick_charge":2,"minecraft:piercing":2}]',
+    'minecraft:fishing_rod[enchantments={"minecraft:luck_of_the_sea":2,"minecraft:lure":2}]',
 ]
 _CAS_FICHA = '*[minecraft:custom_data~{topos:"ficha"}]'
 
@@ -811,32 +958,32 @@ def _cas_premio(nombre, opciones, color, sonido, pitch, part):
 
 # Comunes: minerales y metales
 _cas_premio("carbon", [
-    (_cas_cantidad("coal", 20, 32), "¡3/3! Carbón"),
-    (_cas_cantidad("copper_ingot", 20, 32), "¡3/3! Lingotes de cobre"),
-    (_cas_cantidad("redstone", 20, 32), "¡3/3! Redstone"),
-    (_cas_cantidad("lapis_lazuli", 20, 32), "¡3/3! Lapislázuli"),
-    (_cas_cantidad("cooked_beef", 16, 24), "¡3/3! Filetes"),
+    (_cas_cantidad("coal", 14, 24), "¡3/3! Carbón"),
+    (_cas_cantidad("copper_ingot", 14, 24), "¡3/3! Lingotes de cobre"),
+    (_cas_cantidad("redstone", 14, 24), "¡3/3! Redstone"),
+    (_cas_cantidad("lapis_lazuli", 14, 24), "¡3/3! Lapislázuli"),
+    (_cas_cantidad("cooked_beef", 12, 18), "¡3/3! Filetes"),
 ], "gray", "minecraft:entity.experience_orb.pickup", 1, "minecraft:smoke")
 _cas_premio("carbon_medio", [
-    (_cas_cantidad("coal", 10, 16), "2/3: un poco de carbón"),
-    (_cas_cantidad("copper_ingot", 10, 16), "2/3: un poco de cobre"),
-    (_cas_cantidad("redstone", 10, 16), "2/3: un poco de redstone"),
-    (_cas_cantidad("lapis_lazuli", 10, 16), "2/3: un poco de lapislázuli"),
-    (_cas_cantidad("bread", 12, 16), "2/3: pan"),
+    (_cas_cantidad("coal", 7, 12), "2/3: un poco de carbón"),
+    (_cas_cantidad("copper_ingot", 7, 12), "2/3: un poco de cobre"),
+    (_cas_cantidad("redstone", 7, 12), "2/3: un poco de redstone"),
+    (_cas_cantidad("lapis_lazuli", 7, 12), "2/3: un poco de lapislázuli"),
+    (_cas_cantidad("bread", 8, 12), "2/3: pan"),
 ], "gray", "minecraft:entity.experience_orb.pickup", 0.8, "minecraft:smoke")
 _cas_premio("hierro", [
-    (_cas_cantidad("iron_ingot", 10, 16), "¡3/3! Hierro"),
-    (_cas_cantidad("gold_ingot", 10, 16), "¡3/3! Oro"),
-    (_cas_cantidad("emerald", 8, 14), "¡3/3! Esmeraldas"),
-    (_cas_cantidad("experience_bottle", 20, 32), "¡3/3! Frascos de experiencia"),
-    (_cas_cantidad("ender_pearl", 4, 8), "¡3/3! Perlas de ender"),
+    (_cas_cantidad("iron_ingot", 7, 12), "¡3/3! Hierro"),
+    (_cas_cantidad("gold_ingot", 7, 12), "¡3/3! Oro"),
+    (_cas_cantidad("emerald", 5, 10), "¡3/3! Esmeraldas"),
+    (_cas_cantidad("experience_bottle", 12, 20), "¡3/3! Frascos de experiencia"),
+    (_cas_cantidad("ender_pearl", 3, 5), "¡3/3! Perlas de ender"),
 ], "white", "minecraft:entity.experience_orb.pickup", 1.2, "minecraft:crit")
 _cas_premio("hierro_medio", [
-    (_cas_cantidad("iron_ingot", 5, 8), "2/3: un poco de hierro"),
-    (_cas_cantidad("gold_ingot", 5, 8), "2/3: un poco de oro"),
-    (_cas_cantidad("emerald", 4, 7), "2/3: esmeraldas"),
-    (_cas_cantidad("ender_pearl", 3, 4), "2/3: perlas de ender"),
-    (_cas_cantidad("experience_bottle", 10, 16), "2/3: frascos de experiencia"),
+    (_cas_cantidad("iron_ingot", 3, 6), "2/3: un poco de hierro"),
+    (_cas_cantidad("gold_ingot", 3, 6), "2/3: un poco de oro"),
+    (_cas_cantidad("emerald", 2, 5), "2/3: esmeraldas"),
+    (_cas_cantidad("ender_pearl", 2, 2), "2/3: perlas de ender"),
+    (_cas_cantidad("experience_bottle", 6, 10), "2/3: frascos de experiencia"),
 ], "white", "minecraft:entity.experience_orb.pickup", 1, "minecraft:crit")
 # Medios: libros (3/3) y objetos encantados (2/3)
 _cas_premio("libro", [([f"give {GANADOR} minecraft:enchanted_book[stored_enchantments={{{e}}}]"], "¡3/3! Libro encantado")
@@ -845,23 +992,23 @@ _cas_premio("objeto", [([f"give {GANADOR} {o}"], "2/3: objeto encantado") for o 
             "aqua", "minecraft:block.enchantment_table.use", 0.8, "minecraft:enchant")
 # Raros: comida dorada, tótem, diamantes
 _cas_premio("manzanas", [
-    ([f"give {GANADOR} minecraft:golden_apple 6"], "¡3/3! 6 manzanas doradas"),
-    ([f"give {GANADOR} minecraft:golden_apple 4", f"give {GANADOR} minecraft:golden_carrot 32"], "¡3/3! Manzanas y zanahorias doradas"),
+    ([f"give {GANADOR} minecraft:golden_apple 5"], "¡3/3! 5 manzanas doradas"),
+    ([f"give {GANADOR} minecraft:golden_apple 3", f"give {GANADOR} minecraft:golden_carrot 16"], "¡3/3! Manzanas y zanahorias doradas"),
 ], "gold", "minecraft:entity.player.levelup", 1, "minecraft:happy_villager")
 _cas_premio("manzanas_medio", [
-    ([f"give {GANADOR} minecraft:golden_apple 3"], "2/3: 3 manzanas doradas"),
-    ([f"give {GANADOR} minecraft:golden_carrot 24"], "2/3: zanahorias doradas"),
-    ([f"give {GANADOR} minecraft:ender_pearl 8"], "2/3: 8 perlas de ender"),
+    ([f"give {GANADOR} minecraft:golden_apple 2"], "2/3: 2 manzanas doradas"),
+    ([f"give {GANADOR} minecraft:golden_carrot 12"], "2/3: zanahorias doradas"),
+    ([f"give {GANADOR} minecraft:ender_pearl 4"], "2/3: 4 perlas de ender"),
 ], "gold", "minecraft:entity.player.levelup", 0.8, "minecraft:happy_villager")
 fn(C, "casino/premio/totem", [f"give {GANADOR} minecraft:totem_of_undying 1"] + _cas_aviso("¡3/3! Tótem de la inmortalidad", "yellow", "minecraft:item.totem.use", 1, "minecraft:totem_of_undying") + [
     f'tellraw @a [{PREFIX},{{selector:"{GANADOR}",color:"aqua"}},{{text:" ganó un Tótem en el Salón de la Fortuna.",color:"yellow"}}]'])
-fn(C, "casino/premio/diamante", [f"give {GANADOR} minecraft:diamond 5"] + _cas_aviso("2/3: ¡5 diamantes!", "aqua", "minecraft:entity.player.levelup", 1.3, "minecraft:wax_on") + [
-    f'tellraw @a [{PREFIX},{{selector:"{GANADOR}",color:"aqua"}},{{text:" sacó dos tótems: 5 diamantes en el Salón de la Fortuna.",color:"aqua"}}]'])
+fn(C, "casino/premio/diamante", [f"give {GANADOR} minecraft:diamond 3"] + _cas_aviso("2/3: ¡3 diamantes!", "aqua", "minecraft:entity.player.levelup", 1.3, "minecraft:wax_on") + [
+    f'tellraw @a [{PREFIX},{{selector:"{GANADOR}",color:"aqua"}},{{text:" sacó dos tótems: 3 diamantes en el Salón de la Fortuna.",color:"aqua"}}]'])
 fn(C, "casino/premio/notch", [
     f"give {GANADOR} minecraft:enchanted_golden_apple 1",
-    f"give {GANADOR} minecraft:netherite_scrap 3",
-] + _cas_aviso("2/3 ÉPICO: manzana de Notch y fragmentos de netherita", "light_purple", "minecraft:ui.toast.challenge_complete", 1.2, "minecraft:totem_of_undying") + [
-    f'tellraw @a [{PREFIX},{{selector:"{GANADOR}",color:"aqua"}},{{text:" sacó 2/3 épico: manzana de Notch y fragmentos de netherita.",color:"light_purple"}}]'])
+    f"give {GANADOR} minecraft:netherite_scrap 1",
+] + _cas_aviso("2/3 ÉPICO: manzana de Notch y un fragmento de netherita", "light_purple", "minecraft:ui.toast.challenge_complete", 1.2, "minecraft:totem_of_undying") + [
+    f'tellraw @a [{PREFIX},{{selector:"{GANADOR}",color:"aqua"}},{{text:" sacó 2/3 épico: manzana de Notch y un fragmento de netherita.",color:"light_purple"}}]'])
 fn(C, "casino/premio/nucleo", [give("nucleo", 1, GANADOR)] + _cas_aviso("¡¡3/3 ÉPICO!! Núcleo de Cobre Cargado", "gold", "minecraft:ui.toast.challenge_complete", 1, "minecraft:totem_of_undying") + [
     "particle minecraft:firework ~ ~2 ~ 1 1 1 0.2 80",
     "playsound minecraft:entity.firework_rocket.twinkle master @a[distance=..30] ~ ~ ~ 1 1",
@@ -1997,23 +2144,60 @@ fn(S, "admin/construir/minas", [
     *[f"scoreboard players set #pal{_k} topos 0" for _k in range(1, len(M.PALANCAS) + 1)],
     "scoreboard players set #minas_construida topos 0",
     f'tellraw @a[gamemode=creative] [{PREFIX},{{text:"Construyendo Las Minas Olvidadas ({N} pasos). No te muevas lejos.",color:"gold"}}]',
+    "scoreboard players set #minas_medir topos 1",
+    "schedule function topos:minas/construir/medir 40t replace",
+])
+# Altura: la mediana del suelo real alrededor de la montaña (fuera de ella, para que al reconstruir
+# no mida la propia montaña). reiniciar_todo no vuelve a medir: reconstruye en el mismo origen.
+fn(S, "minas/construir/medir", [
+    f"execute unless entity {ORIGEN} run return run scoreboard players set #minas_obra topos 0",
+    "execute if score #minas_medir topos matches 1 run function topos:minas/construir/medir_suelo",
+    "execute if score #minas_obra topos matches 0 run return 0",
     "# Quien esté bajo tierra en la obra sube al origen (el relleno lo enterraría)",
     f"execute at {ORIGEN} positioned ~-80 ~-104 ~-78 run tp @a[dx=160,dy=100,dz=152] {ORIGEN}",
-    "schedule function topos:minas/construir/r000 40t replace",
+    "schedule function topos:minas/construir/r000 5t replace",
 ])
+fn(S, "minas/construir/medir_suelo", terreno_medir_cmds(ORIGEN, terreno_muestras(50, 66, 6, 1.1)) + [
+    f"execute unless score #oy topos matches {Y_ORIGEN_MIN}..{Y_ORIGEN_MAX} run "
+    f'tellraw @a[gamemode=creative] [{PREFIX},{{text:"El suelo aquí está a Y=",color:"red"}},{{score:{{name:"#oy",objective:"topos"}},color:"aqua"}},'
+    f'{{text:": la mina necesita suelo entre Y={Y_ORIGEN_MIN} e Y={Y_ORIGEN_MAX}. Obra cancelada.",color:"red"}}]',
+    f"execute unless score #oy topos matches {Y_ORIGEN_MIN}..{Y_ORIGEN_MAX} run " + EN_ORIGEN + "forceload remove ~-82 ~-80 ~82 ~76",
+    f"execute unless score #oy topos matches {Y_ORIGEN_MIN}..{Y_ORIGEN_MAX} run return run scoreboard players set #minas_obra topos 0",
+    f"execute as {ORIGEN} store result entity @s Pos[1] double 1 run scoreboard players get #oy topos",
+    f'tellraw @a[gamemode=creative] [{PREFIX},{{text:"Suelo de la Bocamina: Y=",color:"gold"}},{{score:{{name:"#oy",objective:"topos"}},color:"aqua"}},{{text:" (mediana de ",color:"gold"}},{{score:{{name:"#n",objective:"topos"}},color:"aqua"}},{{text:" puntos alrededor)",color:"gold"}}]',
+])
+# Costura alrededor del pie de la montaña (y del camino de la Bocamina, que sigue el terreno)
+_min_cost = []
+for _x in range(-64, 65):
+    for _z in range(-60, 61):
+        _rm = math.hypot(_x, _z * 1.1)
+        _camino = abs(_x) <= 2 and 48 <= _z <= 58
+        if _rm <= 47 or (_rm > 62 and not _camino):
+            continue
+        _t = min(1.0, (_rm - 47) / 15)
+        _w = int(round(_t * _t * (3 - 2 * _t) * 1000))
+        if _w >= 1000 and not _camino:
+            continue
+        _min_cost.append((_x, _z, 0, min(_w, 999), 1 if _camino else 0))
+_N_MIN_COST = terreno_costura("minas", ORIGEN, _min_cost, "minecraft:spruce", "topos:minas/construir/p000", pack=S)
 # Relleno previo: todo el aire bajo tierra de la caja vuelve a ser roca, así no quedan
 # huecos de construcciones anteriores (la obra nueva vuelve a excavar lo que corresponde).
 _rell = []
-for _y in range(-104, -3, 32):
+for _y in range(-104, -19, 32):
     for _x in range(-80, 81, 32):
         for _z in range(-78, 75, 32):
-            _y2, _x2, _z2 = min(_y + 31, -4), min(_x + 31, 80), min(_z + 31, 74)
+            _y2, _x2, _z2 = min(_y + 31, -20), min(_x + 31, 80), min(_z + 31, 74)
             _rell.append(f"fill ~{_x} ~{_y} ~{_z} ~{_x2} ~{_y2} ~{_z2} minecraft:deepslate replace #minecraft:air")
+# Bajo la montaña (y un poco más) hasta -4; afuera no, para no rellenar con pizarra los valles reales
+for _x in range(-56, 57, 16):
+    for _z in range(-52, 53, 16):
+        if math.hypot(_x + 8, (_z + 8) * 1.1) <= 56:
+            _rell.append(f"fill ~{_x} ~-19 ~{_z} ~{_x + 15} ~-4 ~{_z + 15} minecraft:stone replace #minecraft:air")
 _RPASO = 8
 _rpasos = [_rell[i:i + _RPASO] for i in range(0, len(_rell), _RPASO)]
 for _i, _cmds in enumerate(_rpasos):
     _sig = (f"schedule function topos:minas/construir/r{_i + 1:03d} 3t replace" if _i + 1 < len(_rpasos)
-            else "schedule function topos:minas/construir/p000 3t replace")
+            else "schedule function topos:minas/costura/c000 3t replace")
     fn(S, f"minas/construir/r{_i:03d}", [
         f"execute unless score #minas_obra topos matches 1 run return 0",
         *[EN_ORIGEN + c for c in _cmds],
@@ -2053,6 +2237,8 @@ fn(S, "minas/construir/fin", [
 ])
 fn(S, "admin/construir/cancelar", [
     "schedule clear topos:minas/construir/fin",
+    "schedule clear topos:minas/construir/medir",
+] + [f"schedule clear topos:minas/costura/c{i:03d}" for i in range(_N_MIN_COST)] + [
 ] + [f"schedule clear topos:minas/construir/r{i:03d}" for i in range(len(_rpasos))] + [f"schedule clear topos:minas/construir/p{i:03d}" for i in range(N)] + [
     EN_ORIGEN + "forceload remove ~-82 ~-80 ~82 ~76",
     "scoreboard players set #minas_obra topos 0",
@@ -2309,6 +2495,7 @@ fn(S, "admin/minas/reiniciar_todo", [
     *[f"advancement revoke @a only topos:diario/{a}" for a in ("s1_hierro", "s1_deposito", "s1_placas", "s1_minas", "s1_capataz")],
     f"tp @s {ORIGEN}",
     "execute at @s run function topos:admin/construir/minas",
+    "scoreboard players set #minas_medir topos 0",
     msg("@a", "Las Minas Olvidadas se están restaurando. Estarán listas en unos segundos.", "gold"),
 ])
 fn(S, "admin/minas/ver_palancas", [

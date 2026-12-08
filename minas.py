@@ -404,7 +404,7 @@ def montana():
     # camino de grava gruesa, pasto alto y flores frente a la Bocamina (como la guía)
     for x in range(-15, 16):
         for z in range(40, 66):
-            if abs(x) <= 2 and z <= 58:
+            if abs(x) <= 2 and z <= 47:     # más allá lo hace la costura siguiendo el terreno real
                 put(x, -1, z, "minecraft:coarse_dirt" if R.random() < 0.7 else "minecraft:gravel")
                 caja(x, 0, z, x, 2, z, "minecraft:air")
                 continue

@@ -342,7 +342,7 @@ def _farol(m, x, z, y=0, lado="east", cobre=True):
     m.fill(x, y, z, x, y + 3, z, "minecraft:spruce_log[axis=y]")
     dx, dz = DIRS[lado]
     m.set(x + dx, y + 3, z + dz, "minecraft:spruce_fence")
-    m.set(x + dx, y + 2, z + dz, "minecraft:copper_lantern[hanging=true]" if cobre else "minecraft:lantern[hanging=true]")
+    m.set(x + dx, y + 2, z + dz, "minecraft:lantern[hanging=true]" if cobre else "minecraft:lantern[hanging=true]")
     m.set(x, y + 4, z, "minecraft:spruce_slab[type=bottom]")
 
 
@@ -401,7 +401,7 @@ def _plaza(m):
         m.set(x, 5, z, "minecraft:dark_oak_planks")
         for dx, dz in DIRS.values():
             m.set(x + dx, 5, z + dz, f"minecraft:dark_oak_stairs[facing={_hacia(-dx, -dz)},half=top]")
-            m.set(x + dx, 4, z + dz, "minecraft:copper_lantern[hanging=true]")
+            m.set(x + dx, 4, z + dz, "minecraft:lantern[hanging=true]")
         m.set(x, 6, z, "minecraft:lightning_rod[facing=up]")
     for x, z, b in ((3, 8, "potted_fern"), (-3, 8, "barrel[facing=up]"), (8, -2, "decorated_pot[facing=west]"),
                     (-8, 2, "potted_red_tulip")):
@@ -560,8 +560,8 @@ def _forja_calderero(m):
     m.set(cx + 5, 1, cz + 4, "minecraft:lightning_rod[facing=up]")
     m.set(cx, 1, cz + 4, "minecraft:lightning_rod[facing=up]")
     m.set(cx + 2, 4, cz + 1, "minecraft:copper_chain[axis=y]")
-    m.set(cx + 2, 3, cz + 1, "minecraft:copper_lantern[hanging=true]")
-    m.set(cx + 4, 4, cz + 3, "minecraft:copper_lantern[hanging=true]")
+    m.set(cx + 2, 3, cz + 1, "minecraft:lantern[hanging=true]")
+    m.set(cx + 4, 4, cz + 3, "minecraft:lantern[hanging=true]")
     for x, z, y in ((cx - 7, cz + 3, 0), (cx - 6, cz + 3, 0), (cx - 7, cz + 4, 0), (cx - 7, cz + 3, 1)):
         m.set(x, y, z, "minecraft:copper_ore" if y == 0 else "minecraft:raw_copper_block")
     m.set(cx - 6, 0, cz + 4, "minecraft:coal_block")
@@ -809,7 +809,7 @@ def _torre_vigia(m, cx, cz, alto=6, base=0, ent=None):
         y, r = y + 1, r - 1
     m.set(cx, y, cz, "minecraft:spruce_fence")
     m.set(cx, y + 1, cz, "minecraft:lightning_rod[facing=up]")
-    m.set(cx, base + alto + 3, cz, "minecraft:copper_lantern[hanging=true]")
+    m.set(cx, base + alto + 3, cz, "minecraft:lantern[hanging=true]")
 
 
 def _empalizada(m):
@@ -844,7 +844,7 @@ def _empalizada(m):
         m.fill(px, 0, z, px, 5, z, "minecraft:stripped_spruce_log[axis=y]")
     m.fill(px, 4, -1, px, 4, 1, "minecraft:spruce_log[axis=z]")
     m.fill(px, 5, -3, px, 5, 3, "minecraft:spruce_slab[type=bottom]")
-    m.set(px, 3, 0, "minecraft:copper_lantern[hanging=true]")
+    m.set(px, 3, 0, "minecraft:lantern[hanging=true]")
     # Portadas norte y sur
     for pz in (RC, -RC):
         s = 1 if pz > 0 else -1
@@ -857,7 +857,7 @@ def _empalizada(m):
                     top = 6 if zz == pz else 4
                     for y in range(0, top + 1):
                         m.set(xx, y, zz, _piedra(xx, y, zz, PIEDRA))
-            m.set(x0 + sx, 7, pz, "minecraft:copper_lantern[hanging=false]")
+            m.set(x0 + sx, 7, pz, "minecraft:lantern[hanging=false]")
             m.set(x0, 7, pz, "minecraft:stone_brick_wall[up=true]")
         m.fill(-2, 5, pz, 2, 5, pz, "minecraft:stripped_dark_oak_log[axis=x]")
         m.fill(-2, 6, pz, 2, 6, pz, "minecraft:dark_oak_planks")
@@ -865,7 +865,7 @@ def _empalizada(m):
         m.set(-3, 7, pz, "minecraft:stone_brick_wall[up=true]")
         m.set(3, 7, pz, "minecraft:stone_brick_wall[up=true]")
         for x in (-1, 1):
-            m.set(x, 4, pz, "minecraft:copper_lantern[hanging=true]")
+            m.set(x, 4, pz, "minecraft:lantern[hanging=true]")
         fuera = "south" if s > 0 else "north"
         adentro = "north" if s > 0 else "south"
         m.cartel(0, 6, pz + s, f"minecraft:dark_oak_wall_sign[facing={fuera}]",
@@ -956,7 +956,7 @@ def _pozo_viejo(m):
         m.fill(hx + dx, hy + 1, hz, hx + dx, hy + 6, hz, "minecraft:stripped_spruce_log[axis=y]")
     m.fill(hx - 1, hy + 7, hz, hx + 1, hy + 7, hz, "minecraft:spruce_log[axis=x]")
     m.fill(hx, hy + 4, hz, hx, hy + 6, hz, "minecraft:iron_chain[axis=y]")
-    m.set(hx, hy + 3, hz, "minecraft:copper_lantern[hanging=true]")
+    m.set(hx, hy + 3, hz, "minecraft:lantern[hanging=true]")
     # Carretillas de mineral abandonadas
     for x, z in ((-6, cz + 10), (6, cz + 12)):
         y = m.suelo(x, z) + 1
@@ -1081,7 +1081,8 @@ def _maquina(m, x0, zb, f, luz):
 
 
 # Basureros: tolvas (se abren o se les tira la basura encima). Cada segundo se vacían (marcadores topos_basurero).
-BASUREROS = [(6, -6), (-6, 6), (-3, 14), (-4, 25), (-11, -7), (-13, 8), (-9, 37), (-9, 43), (-29, 45)]
+# Solo en el casino (pedido de Carlo, v0.9.2): el Campamento ya no tiene basureros.
+BASUREROS = [(-9, 37), (-9, 43), (-29, 45)]
 
 
 def _basureros(m):
@@ -1144,11 +1145,11 @@ def _casino(m):
             m.set(x, 6 + k, z2 - k, "minecraft:spruce_stairs[facing=north,half=top]")
         m.fill(x, 7, cz, x, 13, cz, "minecraft:stripped_spruce_log[axis=y]")
         for z in (cz - 4, cz + 4):
-            m.set(x, 5, z, "minecraft:waxed_copper_lantern[hanging=true]")
+            m.set(x, 5, z, "minecraft:lantern[hanging=true]")
     m.fill(x1 + 1, 14, cz, x2 - 1, 14, cz, "minecraft:stripped_spruce_log[axis=x]")
     for x in range((x1 + x2) // 2 - 10, x2, 5):
         m.fill(x + 2, 9, cz, x + 2, 13, cz, "minecraft:waxed_copper_chain[axis=y]")
-        m.set(x + 2, 8, cz, "minecraft:waxed_copper_lantern[hanging=true]")
+        m.set(x + 2, 8, cz, "minecraft:lantern[hanging=true]")
     # Alfombra del pasillo: de la puerta al mostrador del Cajero
     for x in range(x1 + 4, x2):
         for z in range(cz - 2, cz + 3):
@@ -1161,12 +1162,12 @@ def _casino(m):
         m.fill(x2 + 2, 0, z, x2 + 2, 3, z, "minecraft:spruce_fence")
         m.set(x2 + 2, 4, z, "minecraft:spruce_planks")
         m.set(x2 + 3, 0, z, "minecraft:barrel[facing=up]")
-        m.set(x2 + 3, 1, z, "minecraft:waxed_copper_lantern[hanging=false]")
+        m.set(x2 + 3, 1, z, "minecraft:lantern[hanging=false]")
     m.fill(x2 + 1, 5, cz - 3, x2 + 3, 5, cz + 3, "minecraft:spruce_slab[type=bottom]")
     m.fill(x2 + 1, 4, cz - 1, x2 + 2, 4, cz + 1, "minecraft:spruce_slab[type=top]")
     m.fill(x2 + 1, -1, cz - 1, x2 + 5, -1, cz + 1, "minecraft:dirt_path", marcar=False)
-    m.set(x2 + 1, 4, cz - 2, "minecraft:waxed_copper_lantern[hanging=true]")
-    m.set(x2 + 1, 4, cz + 2, "minecraft:waxed_copper_lantern[hanging=true]")
+    m.set(x2 + 1, 4, cz - 2, "minecraft:lantern[hanging=true]")
+    m.set(x2 + 1, 4, cz + 2, "minecraft:lantern[hanging=true]")
     m.cartel(x2 + 1, 7, cz + 1, "minecraft:spruce_wall_sign[facing=east]", ["", "SALÓN DE LA", "", ""], color="gold", glow=True)
     m.cartel(x2 + 1, 7, cz, "minecraft:spruce_wall_sign[facing=east]", ["", "FORTUNA", "", ""], color="yellow", glow=True)
     m.cartel(x2 + 1, 7, cz - 1, "minecraft:spruce_wall_sign[facing=east]", ["", "1 ficha", "= 1 tirada", ""], color="gold", glow=True)
@@ -1199,7 +1200,7 @@ def _casino(m):
     m.set(x1 + 1, 1, kz + 1, "minecraft:candle[candles=2,lit=true]")
     m.cartel(x1 + 1, 3, kz, "minecraft:spruce_wall_sign[facing=east]", ["CAJERO", "1 diamante", "= 3 fichas", ""], color="gold", glow=True)
     for z in (kz - 3, kz + 3):
-        m.set(x1 + 1, 2, z, "minecraft:waxed_copper_lantern[hanging=false]")
+        m.set(x1 + 1, 2, z, "minecraft:lantern[hanging=false]")
     m.fill(x1, 2, kz - 4, x1, 3, kz - 3, "minecraft:glass_pane[north=true,south=true]")
     m.fill(x1, 2, kz + 3, x1, 3, kz + 4, "minecraft:glass_pane[north=true,south=true]")
 
@@ -1209,7 +1210,7 @@ def _cartel_llegada(m):
     y = m.suelo(x, z) + 1
     m.set(x, y - 1, z, "minecraft:cobblestone", marcar=False)
     m.fill(x, y, z, x, y + 2, z, "minecraft:spruce_log[axis=y]")
-    m.set(x, y + 3, z, "minecraft:copper_lantern[hanging=false]")
+    m.set(x, y + 3, z, "minecraft:lantern[hanging=false]")
     m.cartel(x, y + 1, z + 1, "minecraft:spruce_wall_sign[facing=south]", ["Campamento de", "TOPOLANDIA", "siga el camino", "al norte"])
 
 
@@ -1383,18 +1384,57 @@ def modelo():
 
 
 BASUREROS_XYZ = []   # lo llena construir() (alturas reales de los basureros)
+COSTURA_ANCHO = 15
+COSTURA = []         # (x, z, altura del borde, peso 0..1000): franja que une el disco con el terreno real
+
+
+def _costura(m):
+    """Columnas de la franja exterior al disco. En el juego cada una se lleva de la altura del borde
+    del Campamento (peso 0) a la del terreno real (peso 1000) con una curva suave."""
+    out = []
+    R2 = RT + COSTURA_ANCHO
+    for x in range(-R2, R2 + 1):
+        for z in range(-R2, R2 + 1):
+            r = math.hypot(x, z)
+            if x * x + z * z <= RT * RT or r > R2:
+                continue
+            t = (r - RT) / COSTURA_ANCHO
+            w = int(round(t * t * (3 - 2 * t) * 1000))
+            if w >= 1000:
+                continue
+            ex, ez = round(x * RT / r), round(z * RT / r)
+            while ex * ex + ez * ez > RT * RT:
+                ex, ez = round(ex * 0.98), round(ez * 0.98)
+            out.append((x, z, m.suelo(ex, ez) + 1, w))
+    return out
 
 
 def construir(max_cmds=900, max_vol=250000):
     m = modelo()
     BASUREROS_XYZ[:] = m.basureros
+    COSTURA[:] = _costura(m)
     pasos = []
-    # 1) bajo el modelo: tapar cuevas, agua y lava poco profundas (solo dentro del disco)
+    # 1) bajo el modelo: rellenar cuevas, valles, agua y lava hasta 30 bloques abajo (nada queda flotando)
+    #    y despejar 60 bloques sobre el modelo (lomas del terreno real que quedarían cortadas en el aire)
     base = []
     for (a, c, a2, c2) in _rects_disco(RT):
-        for b in ("#minecraft:air", "minecraft:water", "minecraft:lava"):
-            base.append(f"fill ~{a} ~{YMIN - 4} ~{c} ~{a2} ~{YMIN - 1} ~{c2} minecraft:dirt replace {b}")
-    pasos.append(base)
+        area = (a2 - a + 1) * (c2 - c + 1)
+        dh = max(1, 32768 // area)
+        for y in range(YMIN - 30, YMIN, dh):
+            for b in ("#minecraft:air", "minecraft:water", "minecraft:lava"):
+                base.append(f"fill ~{a} ~{y} ~{c} ~{a2} ~{min(y + dh - 1, YMIN - 1)} ~{c2} minecraft:dirt replace {b}")
+        for y in range(YMAX + 1, YMAX + 61, dh):
+            base.append(f"fill ~{a} ~{y} ~{c} ~{a2} ~{min(y + dh - 1, YMAX + 60)} ~{c2} minecraft:air")
+    actual, vol = [], 0
+    for c in base:
+        t = [int(v[1:] or 0) for v in c.split()[1:7]]
+        v = (abs(t[3] - t[0]) + 1) * (abs(t[4] - t[1]) + 1) * (abs(t[5] - t[2]) + 1)
+        if actual and vol + v > max_vol:
+            pasos.append(actual)
+            actual, vol = [], 0
+        actual.append(c)
+        vol += v
+    pasos.append(actual)
     # 2) sólidos y aire (de abajo hacia arriba), 3) frágiles, 4) sueltos (carteles, camas), 5) árboles
     bloques = _mallar(m, False) + _mallar(m, True)
     sueltos = [c for _, c in sorted(m.extra, key=lambda t: t[0])]
