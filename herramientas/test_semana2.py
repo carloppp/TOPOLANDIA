@@ -130,6 +130,20 @@ def test_senales2_admin_ver():
     assert "Noche de Marea" in t and "Creepers cargados" in t
 
 
+# --- Task 6 -----------------------------------------------------------------
+def test_noche_de_marea():
+    r = fun("topos_semana2", "marea_noche/revisar")
+    assert "#dia topos matches 10" in r and "#dia topos matches 12" in r
+    assert "#hora ls matches 12200..12900" in r
+    e = fun("topos_semana2", "marea_noche/empezar")
+    assert "gamerule minecraft:players_sleeping_percentage 101" in e
+    j = fun("topos_semana2", "marea_noche/tick_jugador")
+    assert "#mn_total topos matches 30.." in j  # tope total
+    assert "topos_camp_origen" in j and "topos_minas_origen" in j
+    assert "players_sleeping_percentage 30" in fun("topos_semana2", "marea_noche/terminar")
+    assert "#mn_hecha topos 0" in fun("topos_semana2", "semana2/al_cambiar_dia")
+
+
 def main():
     filtro = sys.argv[1] if len(sys.argv) > 1 else ""
     pruebas = [(n, f) for n, f in sorted(globals().items()) if n.startswith("test_") and filtro in n]

@@ -16,7 +16,7 @@ import sys
 import zipfile
 
 FORMATO = 121
-VERSION = "0.10.4"
+VERSION = "0.10.5"
 
 PACKS = {}
 
@@ -3277,6 +3277,80 @@ fn(S2, "senales2/charco_tick", [
     "kill @s",
 ])
 S2_LOAD += ["scoreboard objectives add topos_t dummy"]
+
+# --- Noche de Marea (v0.10.5): días 10 y 12. No es la Luna: niebla, ahogados de cualquier agua, brujas de lejos ---
+S2_SEGUNDO += ["function topos:marea_noche/revisar"]
+S2_DIA += ["# Noche de Marea: cada día 10 o 12 vuelve a tener su noche",
+           "execute if score #dia topos matches 10 run scoreboard players set #mn_hecha topos 0",
+           "execute if score #dia topos matches 12 run scoreboard players set #mn_hecha topos 0",
+           "execute unless score #dia topos matches 10 unless score #dia topos matches 12 if score #mn_activa topos matches 1 run function topos:marea_noche/terminar"]
+fn(S2, "marea_noche/revisar", [
+    "execute if score #mn_activa topos matches 1 run return run function topos:marea_noche/durante",
+    "execute unless score #dia topos matches 10 unless score #dia topos matches 12 run return 0",
+    "execute if score #mn_hecha topos matches 1 run return 0",
+    "# Empieza al caer la tarde (la hora la lleva el pack LunaDeSangre en #hora ls)",
+    "execute if score #hora ls matches 12200..12900 run function topos:marea_noche/empezar",
+])
+fn(S2, "marea_noche/empezar", [
+    "scoreboard players set #mn_activa topos 1",
+    "scoreboard players set #mn_hecha topos 1",
+    "scoreboard players set #mn_total topos 0",
+    "scoreboard players set #mn_t topos 0",
+    "gamerule minecraft:players_sleeping_percentage 101",
+    'tellraw @a {text:"🌊 La marea sube... esta noche el agua no es segura. Nadie duerme.",color:"dark_aqua",italic:true}',
+    "execute as @a at @s run playsound minecraft:ambient.underwater.enter master @s ~ ~ ~ 1 0.6",
+])
+fn(S2, "marea_noche/durante", [
+    "execute if score #hora ls matches 23000.. run return run function topos:marea_noche/terminar",
+    "execute if score #hora ls matches ..12000 run return run function topos:marea_noche/terminar",
+    "scoreboard players add #mn_t topos 1",
+    "execute if score #mn_t topos matches ..4 run return 0",
+    "scoreboard players set #mn_t topos 0",
+    "execute as @a[gamemode=survival] at @s run function topos:marea_noche/tick_jugador",
+])
+fn(S2, "marea_noche/tick_jugador", [
+    "execute if entity @e[type=minecraft:marker,tag=topos_camp_origen,distance=..70] run return 0",
+    "execute if entity @e[type=minecraft:marker,tag=topos_minas_origen,distance=..120] run return 0",
+    "particle minecraft:cloud ~ ~0.3 ~ 6 0.2 6 0.005 80",
+    "# Tope total de la noche: 30 monstruos de la marea",
+    "execute if score #mn_total topos matches 30.. run return 0",
+    "execute store result score #r topos run random value 1..4",
+    "execute if score #r topos matches 1 run function topos:marea_noche/bruja",
+    "execute positioned ~8 ~-1 ~ if block ~ ~ ~ minecraft:water run return run function topos:marea_noche/ahogado",
+    "execute positioned ~-8 ~-1 ~ if block ~ ~ ~ minecraft:water run return run function topos:marea_noche/ahogado",
+    "execute positioned ~ ~-1 ~8 if block ~ ~ ~ minecraft:water run return run function topos:marea_noche/ahogado",
+    "execute positioned ~ ~-1 ~-8 if block ~ ~ ~ minecraft:water run return run function topos:marea_noche/ahogado",
+    "execute positioned ~12 ~-1 ~5 if block ~ ~ ~ minecraft:water run return run function topos:marea_noche/ahogado",
+    "execute positioned ~-12 ~-1 ~-5 if block ~ ~ ~ minecraft:water run return run function topos:marea_noche/ahogado",
+])
+fn(S2, "marea_noche/ahogado", [
+    'summon minecraft:drowned ~ ~ ~ {Tags:["topos_visto","topos_mn_mob"]}',
+    "scoreboard players add #mn_total topos 1",
+    "particle minecraft:bubble_column_up ~ ~1 ~ 0.4 0.8 0.4 0.05 40",
+    "playsound minecraft:entity.drowned.ambient_water hostile @a[distance=..20] ~ ~ ~ 1 0.8",
+])
+fn(S2, "marea_noche/bruja", [
+    "execute positioned ~12 ~ ~ if block ~ ~ ~ #minecraft:air if block ~ ~1 ~ #minecraft:air run return run function topos:marea_noche/bruja_aqui",
+    "execute positioned ~-12 ~ ~ if block ~ ~ ~ #minecraft:air if block ~ ~1 ~ #minecraft:air run return run function topos:marea_noche/bruja_aqui",
+    "execute positioned ~ ~ ~12 if block ~ ~ ~ #minecraft:air if block ~ ~1 ~ #minecraft:air run return run function topos:marea_noche/bruja_aqui",
+])
+fn(S2, "marea_noche/bruja_aqui", [
+    'summon minecraft:witch ~ ~ ~ {Tags:["topos_visto","topos_mn_mob","topos_s2w"]}',
+    "scoreboard players add #mn_total topos 1",
+    "particle minecraft:witch ~ ~1 ~ 0.4 0.8 0.4 0 20",
+])
+fn(S2, "marea_noche/terminar", [
+    "scoreboard players set #mn_activa topos 0",
+    "gamerule minecraft:players_sleeping_percentage 30",
+    "# Los de la marea que quedaron lejos de todos se los lleva el agua",
+    "execute as @e[tag=topos_mn_mob] at @s unless entity @a[distance=..24] run function topos:marea_noche/llevar",
+    'tellraw @a {text:"La marea baja. Ya pueden dormir.",color:"dark_aqua",italic:true}',
+])
+fn(S2, "marea_noche/llevar", [
+    'data merge entity @s {DeathLootTable:"minecraft:empty"}',
+    "particle minecraft:splash ~ ~1 ~ 0.3 0.6 0.3 0 20",
+    "kill @s",
+])
 
 # (aquí van las secciones de la semana 2; al final, _cerrar_semana2() escribe load/segundo/al_cambiar_dia)
 
