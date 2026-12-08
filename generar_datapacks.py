@@ -16,7 +16,7 @@ import sys
 import zipfile
 
 FORMATO = 121
-VERSION = "0.9.8"
+VERSION = "0.9.9"
 
 PACKS = {}
 
@@ -1172,6 +1172,14 @@ DIAS = {
         "Suerte. Los espero de vuelta en el Campamento.",
     ]),
 }
+# Señales de las Minas (dificultad que crece cada día; la mecánica está en topos_semana1, senales/*)
+SENALES = {
+    2: "Los Topos despertaron: al picar menas pueden salir de la piedra. Los Mineros Perdidos apagan las antorchas.",
+    3: "En las tormentas, el metal atrae los rayos (el Cobre Cargado protege). Los zombis oxidan: dan Debilidad.",
+    4: "Los cofres de las ruinas tienen guardián. Los zombis con pico cavan la piedra para alcanzarlos.",
+    5: "Durante la Luna de Sangre nadie se cura solo, y la Luna marca a uno de ustedes.",
+    6: "La tierra tiembla: cae grava y de las grietas salen esqueletos mineros.",
+}
 for _d, (_fecha, _tema, _pars) in DIAS.items():
     dialog(f"dia{_d}", f"El Cartógrafo · {_fecha}", _pars)
     _cmd = [
@@ -1183,6 +1191,8 @@ for _d, (_fecha, _tema, _pars) in DIAS.items():
         "execute as @a at @s run playsound minecraft:event.raid.horn master @s ~ ~ ~ 0.8 1.2",
         msg("@a", f"{_fecha}: {_tema}. El Cartógrafo tiene el Diario de hoy: cámbienle gratis el viejo por el nuevo."),
     ]
+    if _d in SENALES:
+        _cmd += ['tellraw @a [{text:"✦ Señal de las Minas: ",color:"dark_red",bold:true},{text:"' + SENALES[_d] + '",color:"red",bold:false}]']
     if _d == 1:
         _cmd = ["execute unless score #acto topos matches 1.. run function topos:admin/iniciar_campana",
                 "scoreboard players set #campamento topos 1"] + _cmd
@@ -1377,9 +1387,9 @@ js(S, "pack.mcmeta", {"pack": {
     "description": [{"text": "TOPOS semana 1", "color": "gold"},
                     {"text": f" v{VERSION}\nMinas Olvidadas y el Capataz Hueco", "color": "gray"}],
     "min_format": FORMATO, "max_format": FORMATO}})
-tag_fn(S, "minecraft", "load", ["topos:semana1/load"])
+tag_fn(S, "minecraft", "load", ["topos:semana1/load", "topos:senales/load"])
 tag_fn(S, "minecraft", "tick", ["topos:semana1/tick"])
-tag_fn(S, "topos", "segundo", ["topos:semana1/segundo", "topos:minas/segundo"])
+tag_fn(S, "topos", "segundo", ["topos:semana1/segundo", "topos:minas/segundo", "topos:senales/segundo"])
 tag_fn(S, "topos", "diagnostico", ["topos:semana1/diagnostico"])
 js(S, "data/topos/tags/block/pararrayos.json", {"values": [
     {"id": f"minecraft:{p}lightning_rod", "required": False} for p in (
@@ -2113,6 +2123,225 @@ for _m in ("zombi", "esqueleto"):
             {"rolls": 1, "entries": [VACIO(70), ESQ(30)]},
         ],
     })
+# ---------------------------------------------------------------------------
+# Señales de las Minas (v0.9.9): la dificultad sube cada día con mecánicas nuevas que se acumulan.
+# Día 2 Topos + antorchas apagadas · Día 3 tormenta de cobre + herrumbre · Día 4 Guardián de la ruina
+# + zombis que cavan · Día 5 sin regeneración en la Luna de Sangre + el Marcado.
+_MENAS_C = ["coal_ore", "iron_ore", "copper_ore", "redstone_ore", "lapis_ore"]
+_MENAS_V = ["gold_ore", "diamond_ore", "emerald_ore"]
+_MENAS = [(m, 0) for m in _MENAS_C] + [(m, 1) for m in _MENAS_V]
+_MENAS = _MENAS + [("deepslate_" + m, v) for m, v in _MENAS]
+_NO_OBRAS = ("unless entity @e[type=minecraft:marker,tag=topos_camp_origen,distance=..70] "
+             "unless entity @e[type=minecraft:marker,tag=topos_minas_origen,distance=..120]")
+fn(S, "senales/load", [
+    "scoreboard objectives add topos_topo dummy",
+    "scoreboard objectives add topos_topov dummy",
+] + [f"scoreboard objectives add t_{m} minecraft.mined:minecraft.{m}" for m, _ in _MENAS])
+fn(S, "senales/segundo", [
+    "execute unless score #dia topos matches 2.. run return 0",
+    "function topos:senales/topos",
+    "# Los Mineros Perdidos apagan las antorchas que tengan cerca (no en el Campamento ni en las Minas)",
+    f"execute as @e[tag=topos_perdido] at @s {_NO_OBRAS} run function topos:senales/apagar",
+    "execute unless score #dia topos matches 3.. run return 0",
+    "execute if predicate topos:senales/tormenta as @a[gamemode=survival] at @s run function topos:senales/tormenta",
+    "execute unless score #dia topos matches 4.. run return 0",
+    "execute as @e[type=minecraft:zombie,tag=topos_perdido] at @s if entity @a[gamemode=survival,distance=..16] "
+    f"{_NO_OBRAS} run function topos:senales/cavar",
+    "execute as @e[type=minecraft:zombie,tag=topos_minero] at @s if entity @a[gamemode=survival,distance=..16] "
+    f"{_NO_OBRAS} run function topos:senales/cavar",
+    "execute unless score #dia topos matches 5.. run return 0",
+    "function topos:senales/luna",
+    "execute unless score #dia topos matches 6.. run return 0",
+    "function topos:senales/temblor_reloj",
+])
+# --- Día 2: Topos ---
+fn(S, "senales/topos", [
+    "# Cuenta las menas picadas en el último segundo (comunes y valiosas)",
+] + [f"execute as @a[scores={{t_{m}=1..}}] run scoreboard players operation @s {'topos_topov' if v else 'topos_topo'} += @s t_{m}" for m, v in _MENAS]
+  + [f"scoreboard players reset @a t_{m}" for m, _ in _MENAS] + [
+    "execute as @a[scores={topos_topov=1..}] at @s run function topos:senales/topo_tirar {p:20}",
+    "execute as @a[scores={topos_topo=1..},tag=!topos_topo_ya] at @s run function topos:senales/topo_tirar {p:5}",
+    "tag @a remove topos_topo_ya",
+    "scoreboard players reset @a topos_topo",
+    "scoreboard players reset @a topos_topov",
+])
+fn(S, "senales/topo_tirar", [
+    "tag @s add topos_topo_ya",
+    "execute store result score #r topos run random value 1..100",
+    "$execute if score #r topos matches ..$(p) run function topos:senales/topo_salir",
+])
+_TOPO = ('summon minecraft:silverfish ~ ~ ~ {CustomName:' + txt("Topo", "#8B5A2B") + ',Tags:["topos_visto","topos_topo"]}')
+fn(S, "senales/topo_salir", [
+    _TOPO, _TOPO, _TOPO, _TOPO,
+    "playsound minecraft:block.rooted_dirt.break hostile @a[distance=..16] ~ ~ ~ 1 0.5",
+    "particle minecraft:block{block_state:\"minecraft:dirt\"} ~ ~0.5 ~ 0.6 0.4 0.6 0 40",
+    'title @s actionbar {text:"¡Topos! Salieron de la piedra",color:"#8B5A2B"}',
+])
+fn(S, "senales/apagar", [
+    "execute unless block ~ ~ ~ #minecraft:air run return 0",
+    "fill ~-3 ~-1 ~-3 ~3 ~2 ~3 minecraft:air replace minecraft:torch",
+    "fill ~-3 ~-1 ~-3 ~3 ~2 ~3 minecraft:air replace minecraft:wall_torch",
+])
+# --- Día 3: tormenta de cobre + herrumbre ---
+js(S, "data/topos/predicate/senales/tormenta.json", {"type": "minecraft:weather_check", "thundering": True})
+js(S, "data/topos/tags/item/conductor.json", {"values": [
+    f"minecraft:{m}_{p}" for m in ("iron", "copper", "chainmail") for p in ("helmet", "chestplate", "leggings", "boots")
+] + [f"minecraft:{m}_{p}" for m in ("iron", "copper") for p in ("sword", "pickaxe", "axe", "shovel", "hoe")]})
+fn(S, "senales/tormenta", [
+    "# A la intemperie y con metal encima: 1 de cada 45 segundos cae un rayo. El Cobre Cargado lo evita.",
+    'execute if items entity @s armor.* *[minecraft:custom_data~{topos_set:"cobre"}] run return 0',
+    "execute unless items entity @s armor.* #topos:conductor unless items entity @s weapon.* #topos:conductor run return 0",
+    "execute positioned over motion_blocking unless entity @s[distance=..1.5] run return 0",
+    "execute store result score #r topos run random value 1..45",
+    "execute unless score #r topos matches 1 run return 0",
+    'title @s actionbar {text:"El metal atrae al rayo...",color:"aqua"}',
+    "summon minecraft:lightning_bolt ~ ~ ~",
+])
+js(S, "data/topos/advancement/senales/herrumbre.json", {
+    "criteria": {"golpe": {"trigger": "minecraft:entity_hurt_player",
+                           "conditions": {"damage": {"source_entity": {"type": "minecraft:zombie"}}}}},
+    "rewards": {"function": "topos:senales/herrumbre"},
+})
+fn(S, "senales/herrumbre", [
+    "advancement revoke @s only topos:senales/herrumbre",
+    "execute unless score #dia topos matches 3.. run return 0",
+    "execute store result score #r topos run random value 1..100",
+    "execute unless score #r topos matches ..30 run return 0",
+    "effect give @s minecraft:weakness 6 0",
+    'title @s actionbar {text:"Te oxidaron: Debilidad",color:"#6E9E7E"}',
+    "particle minecraft:wax_off ~ ~1 ~ 0.4 0.6 0.4 0 15",
+])
+# --- Día 4: Guardián de la ruina + zombis que cavan ---
+js(S, "data/topos/advancement/senales/cofre.json", {
+    "criteria": {"cofre": {"trigger": "minecraft:player_generates_container_loot",
+                           "conditions": {"loot_tables": "#topos:cofres_estructura"}}},
+    "rewards": {"function": "topos:senales/cofre"},
+})
+fn(S, "senales/cofre", [
+    "advancement revoke @s only topos:senales/cofre",
+    "execute unless score #dia topos matches 4.. run return 0",
+    "execute at @s if entity @e[type=minecraft:marker,tag=topos_camp_origen,distance=..70] run return 0",
+    "execute at @s if entity @e[type=minecraft:marker,tag=topos_minas_origen,distance=..120] run return 0",
+    "execute store result score #r topos run random value 1..100",
+    "execute unless score #r topos matches ..25 run return 0",
+    "execute at @s run function topos:senales/guardian",
+])
+fn(S, "senales/guardian", [
+    'summon minecraft:vindicator ~ ~ ~ {CustomName:' + txt("Guardián de la Ruina", "dark_red", bold=True) + ','
+    'PersistenceRequired:1b,Tags:["topos_visto","topos_guardian"],DeathLootTable:"topos:entidades/guardian_ruina",'
+    'equipment:{mainhand:{id:"minecraft:iron_axe",count:1},head:{id:"minecraft:iron_helmet",count:1},'
+    'chest:{id:"minecraft:iron_chestplate",count:1}},drop_chances:{mainhand:0.0f,head:0.0f,chest:0.0f}}',
+    "execute as @e[type=minecraft:vindicator,tag=topos_guardian,distance=..1] run attribute @s minecraft:max_health base set 60",
+    "execute as @e[type=minecraft:vindicator,tag=topos_guardian,distance=..1] run data modify entity @s Health set value 60f",
+    "effect give @e[type=minecraft:vindicator,tag=topos_guardian,distance=..1] minecraft:glowing 30 0 true",
+    "particle minecraft:soul ~ ~1 ~ 0.6 1 0.6 0.02 40",
+    "playsound minecraft:entity.wither_skeleton.ambient hostile @a[distance=..20] ~ ~ ~ 1 0.5",
+    'tellraw @a[distance=..30] {text:"Al abrir el cofre despertó el Guardián de la Ruina.",color:"dark_red",italic:true}',
+])
+js(S, "data/topos/loot_table/entidades/guardian_ruina.json", {
+    "type": "minecraft:entity",
+    "pools": [
+        {"rolls": {"type": "minecraft:uniform", "min": 2, "max": 3},
+         "entries": [it("minecraft:emerald", 30, 2, 6), it("minecraft:iron_ingot", 30, 3, 8), it("minecraft:gold_ingot", 20, 2, 5),
+                     it("minecraft:experience_bottle", 20, 3, 6)]},
+        {"rolls": 1, "entries": [VACIO(60), ESQ(40)]},
+    ],
+})
+js(S, "data/topos/tags/block/cavable.json", {"values": [
+    f"minecraft:{b}" for b in ("stone", "deepslate", "dirt", "coarse_dirt", "rooted_dirt", "gravel", "granite", "diorite",
+                               "andesite", "tuff", "calcite", "netherrack", "sand", "clay", "grass_block", "mud")]})
+fn(S, "senales/cavar", [
+    "# Un zombi con pico rompe la piedra entre él y el jugador más cercano (1 vez cada ~2 s)",
+    "execute store result score #r topos run random value 1..2",
+    "execute unless score #r topos matches 1 run return 0",
+    "execute facing entity @a[gamemode=survival,distance=..16,limit=1,sort=nearest] feet positioned ^ ^ ^1 run function topos:senales/cavar_aqui",
+])
+fn(S, "senales/cavar_aqui", [
+    "execute if block ~ ~ ~ #topos:cavable run setblock ~ ~ ~ minecraft:air destroy",
+    "execute if block ~ ~1 ~ #topos:cavable run setblock ~ ~1 ~ minecraft:air destroy",
+])
+# --- Día 5: Luna de Sangre sin regeneración + el Marcado ---
+fn(S, "senales/luna", [
+    "execute if score #activa ls matches 1 unless score #luna_senal topos matches 1 run function topos:senales/luna_empieza",
+    "execute unless score #activa ls matches 1 if score #luna_senal topos matches 1 run function topos:senales/luna_termina",
+    "execute unless score #luna_senal topos matches 1 run return 0",
+    "execute unless entity @a[tag=topos_marcado,gamemode=survival] run function topos:senales/marcar",
+    "effect give @a[tag=topos_marcado] minecraft:glowing 3 0 true",
+    "scoreboard players add #marca_t topos 1",
+    "execute if score #marca_t topos matches 12.. at @a[tag=topos_marcado,limit=1] run function topos:senales/marca_oleada",
+])
+fn(S, "senales/luna_empieza", [
+    "scoreboard players set #luna_senal topos 1",
+    "gamerule minecraft:natural_health_regeneration false",
+    'tellraw @a {text:"La Luna de Sangre seca la sangre: esta noche nadie se cura solo.",color:"dark_red",italic:true}',
+    "function topos:senales/marcar",
+])
+fn(S, "senales/luna_termina", [
+    "scoreboard players set #luna_senal topos 0",
+    "gamerule minecraft:natural_health_regeneration true",
+    "effect clear @a[tag=topos_marcado] minecraft:glowing",
+    "tag @a remove topos_marcado",
+    'tellraw @a {text:"Amanece. Ya pueden curarse otra vez.",color:"gold",italic:true}',
+])
+fn(S, "senales/marcar", [
+    "tag @a remove topos_marcado",
+    "scoreboard players set #marca_t topos 0",
+    "tag @r[gamemode=survival] add topos_marcado",
+    'execute as @a[tag=topos_marcado] run tellraw @a [{selector:"@s",color:"red",bold:true},{text:" fue Marcado por la Luna: brilla y atrae a los monstruos. ¡Protéjanlo!",color:"dark_red"}]',
+])
+fn(S, "senales/marca_oleada", [
+    "scoreboard players set #marca_t topos 0",
+    'summon minecraft:zombie ~ ~ ~ {Tags:["topos_visto","topos_marca_mob"]}',
+    'summon minecraft:zombie ~ ~ ~ {Tags:["topos_visto","topos_marca_mob"]}',
+    "spreadplayers ~ ~ 4 10 false @e[type=minecraft:zombie,tag=topos_marca_mob,distance=..1]",
+    "tag @e[type=minecraft:zombie,tag=topos_marca_mob] remove topos_marca_mob",
+])
+# --- Día 6: Temblores ---
+fn(S, "senales/temblor_reloj", [
+    "# Cada 8 a 12 minutos tiembla la tierra",
+    "execute unless score #temblor_max topos matches 1.. store result score #temblor_max topos run random value 480..720",
+    "scoreboard players add #temblor_t topos 1",
+    "execute if score #temblor_t topos < #temblor_max topos run return 0",
+    "scoreboard players set #temblor_t topos 0",
+    "execute store result score #temblor_max topos run random value 480..720",
+    "function topos:senales/temblor",
+])
+fn(S, "senales/temblor", [
+    'tellraw @a {text:"La tierra tiembla... algo despierta bajo las Minas.",color:"dark_red",italic:true}',
+    f"execute as @a[gamemode=survival] at @s {_NO_OBRAS} run function topos:senales/temblor_jugador",
+])
+_GRAVA = ('summon minecraft:falling_block ~{dx} ~6 ~{dz} {{BlockState:{{Name:"minecraft:gravel"}},Time:1,DropItem:1b,HurtEntities:1b,'
+          'FallHurtAmount:2f,FallHurtMax:6}}')
+fn(S, "senales/temblor_jugador", [
+    "effect give @s minecraft:nausea 6 0 true",
+    "effect give @s minecraft:slowness 4 1 true",
+    "playsound minecraft:entity.warden.emerge hostile @s ~ ~ ~ 1 0.6",
+    "playsound minecraft:block.basalt.break hostile @s ~ ~ ~ 1 0.5",
+    "particle minecraft:block{block_state:\"minecraft:stone\"} ~ ~ ~ 4 0.3 4 0 200",
+] + [f"execute positioned ~{dx} ~6 ~{dz} if block ~ ~ ~ #minecraft:air run " + _GRAVA.format(dx="", dz="").replace("~6", "~")
+     for dx, dz in ((2, 1), (-2, 2), (1, -3), (-3, -1), (3, 3))] + [
+    "# La grieta: sale una cuadrilla de esqueletos mineros (Mineros Perdidos, sueltan Engranajes)",
+    'summon minecraft:skeleton ~ ~ ~ {Tags:["topos_visto","topos_grieta"]}',
+    'summon minecraft:skeleton ~ ~ ~ {Tags:["topos_visto","topos_grieta"]}',
+    'summon minecraft:skeleton ~ ~ ~ {Tags:["topos_visto","topos_grieta"]}',
+    "execute as @e[type=minecraft:skeleton,tag=topos_grieta,distance=..1] run function topos:senales/grieta_minero",
+    "spreadplayers ~ ~ 3 8 false @e[type=minecraft:skeleton,tag=topos_grieta,distance=..1]",
+    "execute as @e[type=minecraft:skeleton,tag=topos_grieta] at @s run particle minecraft:block{block_state:\"minecraft:coarse_dirt\"} ~ ~0.5 ~ 0.4 0.4 0.4 0 30",
+    "tag @e[type=minecraft:skeleton,tag=topos_grieta] remove topos_grieta",
+])
+fn(S, "senales/grieta_minero", [
+    "function topos:semana1/perdido/convertir_esqueleto",
+    'item replace entity @s weapon.mainhand with minecraft:stone_pickaxe',
+    "data modify entity @s drop_chances.mainhand set value 0.0f",
+])
+fn(S, "admin/senales/temblor", ["function topos:senales/temblor"])
+fn(S, "admin/senales/ver", [
+    'tellraw @s [{text:"Señales activas (día ",color:"gold"},{score:{name:"#dia",objective:"topos"}},{text:"): ",color:"gold"},'
+    '{text:"2 Topos y antorchas · 3 Tormenta de cobre y herrumbre · 4 Guardián y zombis que cavan · 5 Luna sin regeneración y el Marcado · 6 Temblores",color:"gray"}]',
+])
+fn(S, "admin/senales/guardian", ["function topos:senales/guardian"])
+fn(S, "admin/senales/topos", ["function topos:senales/topo_salir"])
+
 fn(S, "admin/prueba/botin", [
     "# Pone 4 cofres de prueba (uno por nivel) en fila hacia el este",
 ] + [f'setblock ~{2 + 2 * i} ~ ~ minecraft:chest{{LootTable:"topos:minas/{t}"}}' for i, t in enumerate(BOTIN)] + [
