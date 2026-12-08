@@ -529,7 +529,7 @@ dialog("antes", "El Cartógrafo", [
     "Esto arranca el lunes 14 de diciembre. Mientras tanto, ve calentando el pico.",
 ])
 dialog("acto1", "El Cartógrafo · Acto I", [
-    "¡Qué onda, muchá! Bienvenidos a Topolandia. Debajo del valle hay un montón de túneles viejos, y allá en lo más hondo se abrió la Grieta.",
+    "¡Qué onda, monkeys! Bienvenidos a Topolandia. Debajo del valle hay un montón de túneles viejos, y allá en lo más hondo se abrió la Grieta.",
     "Cada noche la corrupción sube otro poquito. Lo único que la cierra es la Llave de Topos... que está partida en tres pedazos, cómo no.",
     "El primero lo tiene el Capataz Hueco, al fondo de las Minas Olvidadas.",
     "Primero armamos el Campamento al pie de la montaña. Después junten 64 lingotes de hierro para arreglar el ascensor de la Bocamina: con eso se abre el Pozo de Bajada.",
@@ -1164,7 +1164,7 @@ fn(C, "admin/campamento/no_soy_admin", [
 # --- Semana 1 día por día ------------------------------------------------------------
 DIAS = {
     1: ("Lunes 14", "Llegada al Campamento", [
-        "¡Qué onda, muchá! Bienvenidos a Topolandia. Este Campamento va a ser su casa las próximas tres semanas, así que pónganse cómodos.",
+        "¡Qué onda, monkeys! Bienvenidos a Topolandia. Este Campamento va a ser su casa las próximas tres semanas, así que pónganse cómodos.",
         "Les cuento rápido: debajo del valle hay túneles viejísimos, y en lo más hondo se abrió la Grieta. Cada noche la corrupción sube un poquito más.",
         "La única forma de cerrarla es la Llave de Topos, pero está partida en tres. El primer pedazo lo tiene el Capataz Hueco, al fondo de las Minas Olvidadas.",
         "Hoy tranquilos: agarren cama en las carpas, guarden lo de todos en el almacén y salgan a conocer el valle. Mañana llega el Calderero.",
@@ -1196,7 +1196,7 @@ DIAS = {
         "Dejen en el Campamento lo que no quieran perder y repártanse las pociones. Mañana bajamos todos.",
     ]),
     7: ("Domingo 20", "Las Minas Olvidadas", [
-        "Llegó el día, muchá. Bajen juntos y nadie se me separa.",
+        "Llegó el día, banda. Bajen juntos y nadie se me separa.",
         "Mucha suerte. Aquí los espero con la fogata encendida.",
     ]),
 }
@@ -1300,7 +1300,7 @@ _SEMANA = _pg(("Semana 1\\n\\n", "dark_red", True),
 LIBROS = {
     0: ("Antes de empezar", [_pg(("Diario\\n\\n", "dark_red", True), "¡Ey, llegaste temprano!\\n\\nEsto arranca el\\nlunes 14 de diciembre.\\n\\nNos vemos ese día.")]),
     1: ("Día 1 · Llegada", [_pg(("¡Bienvenidos a Topolandia!\\n\\n", "dark_red", True),
-                               "Pásenla bien, muchá. Esto va a estar buenísimo.\\n\\n",
+                               "Pásenla bien, monkeys. Esto va a estar buenísimo.\\n\\n",
                                ("— El Cartógrafo\\n\\n", "dark_gray"),
                                ("Mañana: llega el Calderero.", "dark_aqua", True))]),
     2: ("Día 2 · Mineros Perdidos", [_pg(("Día 2 · Mineros\\n\\n", "dark_red", True),
@@ -1331,7 +1331,7 @@ LIBROS = {
                                     "• Comida y bloques")]),
     7: ("Día 7 · Las Minas", [_pg(("Día 7\\n\\n", "dark_red", True),
                                  "¡Hoy bajamos!\\n\\nTodos juntos y nadie se separa.\\n\\n",
-                                 ("Suerte, muchá.", "dark_gray"))]),
+                                 ("Suerte, banda.", "dark_gray"))]),
     8: ("Acto I completado", [_pg(("¡LO LOGRARON!\\n\\n", "dark_red", True),
                                  "El Fragmento de Piedra es nuestro. ¡Qué equipo!\\n\\n", ("Lo que sigue: el Templo Ahogado.", "dark_gray"))]),
 }
