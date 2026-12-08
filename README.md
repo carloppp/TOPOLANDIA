@@ -9,7 +9,7 @@ Campaña cooperativa de 3 semanas para **Minecraft Java 26.3** (formato de datap
 | `topos_semana2` | Pescadora, armadura de Marea, Perlas Abisales, Señales de la semana 2, Noche de Marea, los tres focos y el Templo Ahogado | Días 8 a 14 (`admin/dia/8` lo activa) |
 | `topos_semana3` | Fortaleza de Ceniza, Señor de la Grieta, Forjador y armadura de Ceniza | Día 15 (en desarrollo) |
 
-Versión actual: **0.10.13**.
+Versión actual: **0.10.14**.
 
 ## Estructura del repositorio
 

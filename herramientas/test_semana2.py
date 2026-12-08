@@ -351,6 +351,12 @@ def test_predicados_formato_26():
                 assert "type" in d and "condition" not in d, (pack, ruta)
 
 
+def test_cofre_del_cartografo_se_repone():
+    t = fun("topos_core", "buzon/segundo")
+    assert ("unless entity @e[type=minecraft:interaction,tag=topos_buzon] "
+            "at @e[type=minecraft:marker,tag=topos_a_buzon,limit=1] run function topos:buzon/aparecer") in t
+
+
 def main():
     filtro = sys.argv[1] if len(sys.argv) > 1 else ""
     pruebas = [(n, f) for n, f in sorted(globals().items()) if n.startswith("test_") and filtro in n]

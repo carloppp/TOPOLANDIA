@@ -16,7 +16,7 @@ import sys
 import zipfile
 
 FORMATO = 121
-VERSION = "0.10.13"
+VERSION = "0.10.14"
 
 PACKS = {}
 
@@ -1638,6 +1638,8 @@ fn(C, "buzon/abrir", [
 fn(C, "buzon/segundo", [
     "# Barra de aviso arriba de la pantalla para quien no ha recogido el Diario de hoy",
     "execute unless score #dia topos matches 1.. run return run bossbar set topos:buzon visible false",
+    "# Si admin/dia se corrió lejos del Campamento, el cofre no se pudo poner: se repone al cargarse",
+    "execute unless entity @e[type=minecraft:interaction,tag=topos_buzon] at @e[type=minecraft:marker,tag=topos_a_buzon,limit=1] run function topos:buzon/aparecer",
     "tag @a remove topos_sin_diario",
     "execute as @a unless score @s topos_diario_dia = #dia topos run tag @s add topos_sin_diario",
     "bossbar set topos:buzon players",
