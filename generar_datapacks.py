@@ -16,7 +16,7 @@ import sys
 import zipfile
 
 FORMATO = 121
-VERSION = "0.9.11"
+VERSION = "0.9.12"
 
 PACKS = {}
 
@@ -258,7 +258,7 @@ js(C, "pack.mcmeta", {"pack": {
                     {"text": f" v{VERSION}\nReglas, anclas, NPCs, armaduras y diario", "color": "gray"}],
     "min_format": FORMATO, "max_format": FORMATO}})
 tag_fn(C, "minecraft", "load", ["topos:load", "topos:casino/load"])
-tag_fn(C, "topos", "segundo", ["topos:dia/segundo", "topos:campamento/sin_explosiones", "topos:campamento/basureros",
+tag_fn(C, "topos", "segundo", ["topos:dia/segundo", "topos:buzon/segundo", "topos:campamento/sin_explosiones", "topos:campamento/basureros",
                                "topos:casino/monedas"])
 tag_fn(C, "topos", "diagnostico", [])
 
@@ -269,6 +269,12 @@ fn(C, "load", [
     "scoreboard players set #1000 topos 1000",
     "scoreboard objectives add topos_alt dummy",
     "scoreboard objectives add topos_diario dummy",
+    "scoreboard objectives add topos_diario_dia dummy",
+    "scoreboard objectives add topos_salio minecraft.custom:minecraft.leave_game",
+    'bossbar add topos:buzon {text:"✉ Tu Diario de hoy te espera en el buzón del Campamento",color:"gold"}',
+    "bossbar set topos:buzon color yellow",
+    "bossbar set topos:buzon max 1",
+    "bossbar set topos:buzon value 1",
     "scoreboard players set #4 topos 4",
     "scoreboard players set #64 topos 64",
     "scoreboard players set #160 topos 160",
@@ -486,7 +492,7 @@ fn(C, "npc/cartografo/aparecer", [
     "team join topos_npc @e[tag=topos_cartografo,distance=..1]",
     "function topos:npc/cartografo/ofertas",
     'summon minecraft:text_display ~ ~2.8 ~ {Tags:["topos_npc","topos_cartografo"],billboard:"center",'
-    'text:[{text:"✦ Diario del día ✦",color:"gold",bold:true},{text:"\\nGratis: cambia tu Diario viejo",color:"gray",bold:false}],'
+    'text:[{text:"✦ El Cartógrafo ✦",color:"gold",bold:true},{text:"\\nEl Diario está en el buzón",color:"gray",bold:false}],'
     'background:1073741824,shadow:1b}',
 ])
 js(C, "data/topos/advancement/npc/cartografo.json", {
@@ -496,9 +502,9 @@ js(C, "data/topos/advancement/npc/cartografo.json", {
 })
 fn(C, "npc/cartografo/hablar", [
     "advancement revoke @s only topos:npc/cartografo",
-    "# El Diario se consigue con un intercambio: el comercio siempre ofrece el del día",
+    "# El Diario ya no se comercia: está en el buzón del Campamento",
     "function topos:npc/cartografo/ofertas",
-    "execute unless items entity @s container.* *[minecraft:custom_data~{topos:\"diario\"}] unless score @s topos_diario matches 1.. run function topos:npc/cartografo/primer_diario",
+    'tellraw @s [{text:"El Cartógrafo: ",color:"gold"},{text:"Tu Diario te espera en el buzón, junto al tablón de la entrada sur.",color:"yellow"}]',
     "execute at @e[type=minecraft:villager,tag=topos_cartografo,limit=1,sort=nearest] run particle minecraft:enchant ~ ~1.6 ~ 0.5 0.6 0.5 1 40",
 ])
 fn(C, "npc/cartografo/progreso", [
@@ -748,20 +754,26 @@ fn(C, "campamento/construir/fin", [
     "kill @e[type=minecraft:marker,tag=topos_a_calderero]",
     "kill @e[type=minecraft:marker,tag=topos_a_spawn]",
     "kill @e[type=minecraft:marker,tag=topos_a_cajero]",
+    "kill @e[type=minecraft:marker,tag=topos_a_buzon]",
     "kill @e[type=minecraft:marker,tag=topos_camp_zona]",
 ] + _BASU_MARCAS + [f'execute at {CAMP_ORIGEN} run summon minecraft:marker ~{x + 0.5} ~{y} ~{z + 0.5} {{Tags:["topos_ancla_camp","topos_camp_zona","topos_camp_zr{r}"]}}'
      for (x, y, z, r) in CAMP.ZONAS] + [f'execute at {CAMP_ORIGEN} run summon minecraft:marker ~{x + 0.5} ~{y} ~{z + 0.5} {{Tags:["topos_ancla_camp","topos_a_{n}"]}}'
      for n, (x, y, z) in CAMP.ANCLAS.items()] + [
     f'execute at {CAMP_ORIGEN} run summon minecraft:marker ~{_sx + 0.5} ~{_sy} ~{_sz + 0.5} {{Tags:["topos_ancla_camp","topos_a_spawn"]}}',
     f"execute at {CAMP_ORIGEN} run setworldspawn ~{_sx} ~{_sy} ~{_sz}",
+    "# Sin aldeanos: el Cartógrafo y el buzón llegan el día 1 (admin/dia/1), el casino abre el día 2",
     "kill @e[tag=topos_cartografo]",
-    "execute at @e[type=minecraft:marker,tag=topos_a_cartografo,limit=1] run function topos:npc/cartografo/aparecer",
-    "execute at @e[type=minecraft:marker,tag=topos_a_cartografo,limit=1] as @e[type=minecraft:villager,tag=topos_cartografo,distance=..1] run tp @s ~ ~ ~ 0 0",
+    "kill @e[tag=topos_buzon]",
+    "execute if score #dia topos matches 1.. at @e[type=minecraft:marker,tag=topos_a_cartografo,limit=1] run function topos:npc/cartografo/aparecer",
+    "execute if score #dia topos matches 1.. at @e[type=minecraft:marker,tag=topos_a_cartografo,limit=1] as @e[type=minecraft:villager,tag=topos_cartografo,distance=..1] run tp @s ~ ~ ~ 0 0",
+    "execute if score #dia topos matches 1.. at @e[type=minecraft:marker,tag=topos_a_buzon,limit=1] run function topos:buzon/aparecer",
     "# El Calderero solo se queda si ya llegó (día 2 en adelante)",
     "kill @e[tag=topos_calderero]",
     "execute if score #dia topos matches 2.. at @e[type=minecraft:marker,tag=topos_a_calderero,limit=1] run function topos:npc/calderero/aparecer",
     "execute if score #dia topos matches 2.. at @e[type=minecraft:marker,tag=topos_a_calderero,limit=1] as @e[type=minecraft:villager,tag=topos_calderero,distance=..1] run tp @s ~ ~ ~ 0 0",
     "function topos:casino/colocar",
+    "execute if score #dia topos matches 2.. run function topos:casino/abrir",
+    "execute unless score #dia topos matches 2.. run function topos:casino/cerrar",
     "scoreboard players set #camp_obra topos 0",
     msg("@a[gamemode=creative]", "Campamento listo. El spawn del mundo quedó junto a la puerta sur, frente al tablón.", "green"),
 ])
@@ -1053,9 +1065,23 @@ for _n, (_x0, _zb, _f) in enumerate(CAMP.MAQUINAS, start=1):
 _cas_ent += [
     "kill @e[tag=topos_cajero]",
     "scoreboard players set #giro casino 0",
-    "execute at @e[type=minecraft:marker,tag=topos_a_cajero,limit=1] run function topos:npc/cajero/aparecer",
+    "execute if score #dia topos matches 2.. at @e[type=minecraft:marker,tag=topos_a_cajero,limit=1] run function topos:npc/cajero/aparecer",
 ]
 fn(C, "casino/colocar", _cas_ent)
+# Puerta del casino: tapiada con tablones hasta el día 2
+_cx2 = CAMP.CASINO_CAJA[1]
+_ccz = (CAMP.CASINO_CAJA[2] + CAMP.CASINO_CAJA[3]) // 2
+fn(C, "casino/cerrar", [
+    "kill @e[tag=topos_cajero]",
+    f"execute at {CAMP_ORIGEN} run fill ~{_cx2} ~0 ~{_ccz - 1} ~{_cx2} ~3 ~{_ccz + 1} minecraft:spruce_planks",
+    f"execute at {CAMP_ORIGEN} run setblock ~{_cx2 + 1} ~1 ~{_ccz} minecraft:spruce_wall_sign[facing=east]"
+    '{front_text:{color:"red",has_glowing_text:1b,messages:["","CERRADO","Abre el martes",""]}}',
+])
+fn(C, "casino/abrir", [
+    f"execute at {CAMP_ORIGEN} run setblock ~{_cx2 + 1} ~1 ~{_ccz} minecraft:air",
+    f"execute at {CAMP_ORIGEN} run fill ~{_cx2} ~0 ~{_ccz - 1} ~{_cx2} ~3 ~{_ccz + 1} minecraft:air replace minecraft:spruce_planks",
+    "execute unless entity @e[tag=topos_cajero] at @e[type=minecraft:marker,tag=topos_a_cajero,limit=1] run function topos:npc/cajero/aparecer",
+])
 _MONEDA_T = "right_rotation:[0f,0f,0f,1f],translation:[0f,0f,0f],scale:[0.9f,0.9f,0.9f]"
 fn(C, "casino/monedas", [
     "# Las fichas de oro sobre las tragamonedas giran (un cuarto de vuelta por segundo)",
@@ -1146,6 +1172,7 @@ DIAS = {
         "El Calderero llegó y montó su forja junto a mi carpa.",
         "Bajo tierra rondan los Mineros Perdidos: zombis y esqueletos con casco de cobre que nunca salieron de las minas. Sueltan Engranajes.",
         "El Calderero convierte 4 bloques de cobre oxidado y 1 Engranaje en un Núcleo de Cobre Cargado. Junten todos los núcleos que puedan.",
+        "Y una noticia: hoy abrió el Salón de la Fortuna, junto al camino sur. El Cajero cambia 1 diamante por 3 fichas de oro.",
     ]),
     3: ("Miércoles 16", "Cobre Cargado", [
         "Desde hoy el Calderero forja el equipo de Cobre Cargado: armadura, espada y pico, mejores que la netherita.",
@@ -1189,7 +1216,7 @@ for _d, (_fecha, _tema, _pars) in DIAS.items():
         f'title @a title {{text:"Día {_d}",color:"gold",bold:true}}',
         f'title @a subtitle {{text:"{_tema}",color:"gray"}}',
         "execute as @a at @s run playsound minecraft:event.raid.horn master @s ~ ~ ~ 0.8 1.2",
-        msg("@a", f"{_fecha}: {_tema}. El Cartógrafo tiene el Diario de hoy: cámbienle gratis el viejo por el nuevo."),
+        msg("@a", f"{_fecha}: {_tema}. El Diario de hoy ya está en el buzón del Campamento."),
     ]
     if _d in SENALES:
         _cmd += ['tellraw @a [{text:"✦ Señal de las Minas: ",color:"dark_red",bold:true},{text:"' + SENALES[_d] + '",color:"red",bold:false}]']
@@ -1198,13 +1225,22 @@ for _d, (_fecha, _tema, _pars) in DIAS.items():
     _cmd = ["execute unless score #acto topos matches 1.. run function topos:admin/iniciar_campana",
             "scoreboard players set #campamento topos 1"] + _cmd
     _CALD = "execute at @e[type=minecraft:marker,tag=topos_a_calderero,limit=1]"
+    # Día 1 en adelante: Cartógrafo y buzón. El casino (y su Cajero) abre el día 2.
+    _cmd += ["execute unless entity @e[type=minecraft:villager,tag=topos_cartografo] at @e[type=minecraft:marker,tag=topos_a_cartografo,limit=1] run function topos:npc/cartografo/aparecer",
+             "execute at @e[type=minecraft:marker,tag=topos_a_cartografo,limit=1] as @e[type=minecraft:villager,tag=topos_cartografo,distance=..1] run tp @s ~ ~ ~ 0 0",
+             "execute at @e[type=minecraft:marker,tag=topos_a_buzon,limit=1] run function topos:buzon/aparecer"]
+    if _d >= 2:
+        _cmd += ["function topos:casino/abrir"]
+    else:
+        _cmd += ["function topos:casino/cerrar"]
     if _d >= 2:
         _cmd += [f"{_CALD} run function topos:npc/calderero/aparecer",
                  f"{_CALD} as @e[type=minecraft:villager,tag=topos_calderero,distance=..1] run tp @s ~ ~ ~ 0 0"]
     else:
         _cmd += ["kill @e[tag=topos_calderero]"]
     if _d == 2:
-        _cmd += [msg("@a", "El Calderero llegó al Campamento. Cambia Engranajes y cobre oxidado por Núcleos.", "gold")]
+        _cmd += [msg("@a", "El Calderero llegó al Campamento. Cambia Engranajes y cobre oxidado por Núcleos.", "gold"),
+                 msg("@a", "¡Abrió el Salón de la Fortuna, junto al camino sur! 1 diamante = 3 fichas.", "gold")]
     if _d == 3:
         _cmd += ["function topos:admin/habilitar_cobre"]
     elif _d > 3:
@@ -1224,6 +1260,22 @@ for _d, (_fecha, _tema, _pars) in DIAS.items():
         _cmd += ["function topos:dia/revelar_bocamina"]
     _cmd += ["function topos:npc/cartografo/ofertas"]
     fn(C, f"admin/dia/{_d}", _cmd)
+
+fn(C, "admin/dia/0", [
+    "# Día 0: antes de la campaña. Sin Cartógrafo, sin buzón, casino cerrado, sin señales ni nada.",
+    "scoreboard players set #dia topos 0",
+    "scoreboard players set #acto topos 0",
+    "kill @e[tag=topos_cartografo]",
+    "kill @e[tag=topos_buzon]",
+    "kill @e[tag=topos_calderero]",
+    "function topos:casino/cerrar",
+    "execute if score #cobre_ok topos matches 1 run function topos:admin/deshabilitar_cobre",
+    "execute if score #luna_senal topos matches 1 run gamerule minecraft:natural_health_regeneration true",
+    "tag @a remove topos_marcado",
+    "scoreboard players set #luna_senal topos 0",
+    "bossbar set topos:buzon visible false",
+    msg("@s", "Día 0: todo apagado. Con /function topos:admin/dia/1 empieza la campaña.", "green"),
+])
 
 # --- Diario del Cartógrafo (libro que se actualiza cada día) -------------------------
 def _pg(*partes):
@@ -1246,7 +1298,9 @@ LIBROS = {
     2: ("Día 2 · Mineros Perdidos", [_pg(("Día 2 · Mineros\\n\\n", "dark_red", True),
                                         "• Bajo tierra hay Mineros Perdidos (casco de cobre).\\n• Sueltan ",
                                         ("Engranajes", "gold"), ".\\n\\n", ("Calderero:\\n", "dark_aqua", True),
-                                        "4 cobre oxidado\\n+ 1 Engranaje\\n= 1 ", ("Núcleo", "gold"))]),
+                                        "4 cobre oxidado\\n+ 1 Engranaje\\n= 1 ", ("Núcleo", "gold")),
+                                    _pg(("Noticias\\n\\n", "dark_red", True), "Abrió el ", ("Salón de la Fortuna", "gold"),
+                                        ", junto al camino sur.\\n\\n1 diamante = 3 fichas\\n1 ficha = 1 tirada")]),
     3: ("Día 3 · Cobre Cargado", [_pg(("Día 3 · Cobre\\n\\n", "dark_red", True),
                                      "El Calderero forja\\narmadura, espada y pico de ", ("Cobre Cargado", "gold"),
                                      ".\\n\\nPrecio: Núcleos\\n+ la pieza de netherita.\\n\\n",
@@ -1288,13 +1342,13 @@ for _k, (_tit, _pags) in LIBROS.items():
                        + (f'title:"Diario · Día {_k}"' if 1 <= _k <= 7 else 'title:"Diario del Cartógrafo"')
                        + ',author:"El Cartógrafo",pages:[' + ",".join(_todas) + ']},'
                        '"minecraft:custom_data":{topos:"diario"},"minecraft:enchantment_glint_override":true,'
-                       '"minecraft:lore":[{text:"Cámbialo gratis cada día con el Cartógrafo",color:"gray",italic:false}]}}')
+                       '"minecraft:lore":[{text:"Cada día hay uno nuevo en el buzón del Campamento",color:"gray",italic:false}]}}')
     fn(C, f"npc/cartografo/libro/{_k}", [
         "give @s minecraft:written_book[minecraft:written_book_content={"
         + (f'title:"Diario · Día {_k}"' if 1 <= _k <= 7 else 'title:"Diario del Cartógrafo"')
         + ',author:"El Cartógrafo",pages:[' + ",".join(_todas) + "]},"
         'minecraft:custom_data={topos:"diario"},minecraft:enchantment_glint_override=true,'
-        'minecraft:lore=[{text:"Cámbialo gratis cada día con el Cartógrafo",color:"gray",italic:false}]]',
+        'minecraft:lore=[{text:"Cada día hay uno nuevo en el buzón del Campamento",color:"gray",italic:false}]]',
     ])
 fn(C, "npc/cartografo/dar_libro", [
     "# Reemplaza el Diario del jugador por el del día actual",
@@ -1303,27 +1357,47 @@ fn(C, "npc/cartografo/dar_libro", [
 ] + [f"execute if score #dia topos matches {_d} run return run function topos:npc/cartografo/libro/{_d}" for _d in range(7, 0, -1)] + [
     "function topos:npc/cartografo/libro/0",
 ])
-# Comercio del Cartógrafo: el Diario viejo (cualquier día) se cambia gratis por el del día.
-# Vanilla no permite comercios a costo 0, así que "gratis" = se entrega el Diario anterior.
-# Si alguien lo perdió, también lo da por 1 papel.
-_DIARIO_COSTO = '{id:"minecraft:written_book",count:1,components:{"minecraft:custom_data":{topos:"diario"}}}'
-_CARTO = "@e[type=minecraft:villager,tag=topos_cartografo]"
-def _ofertas_dia(k):
-    return (f"data modify entity @s Offers.Recipes set value ["
-            + trade(_DIARIO_COSTO, _LIBRO_SNBT[k]) + "," + trade('{id:"minecraft:paper",count:1}', _LIBRO_SNBT[k]) + "]")
+# El Cartógrafo no comercia (v0.9.12): el Diario se recoge en el buzón. Esto limpia ofertas viejas.
 fn(C, "npc/cartografo/ofertas", [
-    "# Quita el viejo interaction (tapaba el comercio) y pone el Diario del día en venta",
     "kill @e[type=minecraft:interaction,tag=topos_cartografo]",
-    f"execute if score #capataz_vencido topos matches 1 as {_CARTO} run return run " + _ofertas_dia(8),
-] + [f"execute if score #dia topos matches {_d} as {_CARTO} run return run " + _ofertas_dia(_d) for _d in range(7, 0, -1)] + [
-    f"execute as {_CARTO} run " + _ofertas_dia(0),
+    "execute as @e[type=minecraft:villager,tag=topos_cartografo] run data modify entity @s Offers.Recipes set value []",
 ])
-fn(C, "npc/cartografo/primer_diario", [
-    "# La primera vez que alguien habla con el Cartógrafo recibe su Diario",
-    "scoreboard players set @s topos_diario 1",
+# --- Buzón del Diario --------------------------------------------------------------
+fn(C, "buzon/aparecer", [
+    "kill @e[tag=topos_buzon,distance=..3]",
+    'summon minecraft:interaction ~0.2 ~0.6 ~ {width:1.5f,height:1.6f,response:1b,Tags:["topos_buzon"]}',
+])
+js(C, "data/topos/advancement/npc/buzon.json", {
+    "criteria": {"abrir": {"trigger": "minecraft:player_interacted_with_entity",
+                           "conditions": {"entity": {"type": "minecraft:entity_properties", "entity": "this", "predicate": {"nbt": "{Tags:[\"topos_buzon\"]}"}}}}},
+    "rewards": {"function": "topos:buzon/abrir"},
+})
+fn(C, "buzon/abrir", [
+    "advancement revoke @s only topos:npc/buzon",
+    "execute unless score #dia topos matches 1.. run return run title @s actionbar {text:\"El buzón está vacío.\",color:\"gray\"}",
+    'execute if score @s topos_diario_dia = #dia topos if items entity @s container.* *[minecraft:custom_data~{topos:"diario"}] run return run title @s actionbar {text:"Ya tienes el Diario de hoy.",color:"gray"}',
     "function topos:npc/cartografo/dar_libro",
-    'title @s actionbar {text:"✦ El Cartógrafo te dio tu Diario ✦",color:"gold"}',
+    "scoreboard players operation @s topos_diario_dia = #dia topos",
+    'title @s actionbar {text:"✉ Recogiste el Diario de hoy",color:"gold"}',
     "playsound minecraft:item.book.page_turn master @s ~ ~ ~ 1 1",
+    "playsound minecraft:block.chiseled_bookshelf.pickup master @s ~ ~ ~ 1 1",
+])
+fn(C, "buzon/segundo", [
+    "# Barra de aviso arriba de la pantalla para quien no ha recogido el Diario de hoy",
+    "execute unless score #dia topos matches 1.. run return run bossbar set topos:buzon visible false",
+    "tag @a remove topos_sin_diario",
+    "execute as @a unless score @s topos_diario_dia = #dia topos run tag @s add topos_sin_diario",
+    "bossbar set topos:buzon players",
+    "execute if entity @a[tag=topos_sin_diario] run bossbar set topos:buzon players @a[tag=topos_sin_diario]",
+    "bossbar set topos:buzon visible true",
+    "# Al entrar al juego, el Cartógrafo avisa que el buzón los espera",
+    "execute as @a[tag=!topos_conocido] run function topos:buzon/aviso_entrada",
+    "execute as @a[scores={topos_salio=1..}] run function topos:buzon/aviso_entrada",
+])
+fn(C, "buzon/aviso_entrada", [
+    "tag @s add topos_conocido",
+    "scoreboard players reset @s topos_salio",
+    'execute if entity @s[tag=topos_sin_diario] run tellraw @s [{text:"El Cartógrafo: ",color:"gold"},{text:"¡Bienvenido! El buzón del Campamento te espera con el Diario de hoy.",color:"yellow"}]',
 ])
 fn(C, "dia/segundo", [
     "execute at @e[type=minecraft:villager,tag=topos_cartografo] run particle minecraft:enchant ~ ~1.9 ~ 0.4 0.5 0.4 0.6 6",
@@ -1443,8 +1517,9 @@ fn(S, "semana1/tick", [
     "execute if score #capataz topos matches 1 run function topos:semana1/capataz/tick",
 ])
 fn(S, "semana1/segundo", [
-    "execute as @e[type=minecraft:zombie,tag=!topos_visto] at @s run function topos:semana1/minero/revisar",
-    "execute as @e[type=minecraft:skeleton,tag=!topos_visto] at @s run function topos:semana1/perdido/revisar_esqueleto",
+    "# Antes del día 1 (día 0) no hay Mineros",
+    "execute if score #dia topos matches 1.. as @e[type=minecraft:zombie,tag=!topos_visto] at @s run function topos:semana1/minero/revisar",
+    "execute if score #dia topos matches 1.. as @e[type=minecraft:skeleton,tag=!topos_visto] at @s run function topos:semana1/perdido/revisar_esqueleto",
     "execute as @e[type=minecraft:marker,tag=topos_trampa] at @s run function topos:semana1/trampa/revisar",
     "execute if score #placas topos matches ..2 at @e[type=minecraft:marker,tag=topos_a_puerta_minas,limit=1] "
     "as @a[distance=..4,gamemode=!spectator] run function topos:semana1/placas/entregar",

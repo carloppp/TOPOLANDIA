@@ -21,7 +21,7 @@ import numpy as np
 RT = 60              # radio total de la obra (121x121)
 RC = 30              # radio de la empalizada
 SPAWN = (0, 0, 22)
-ANCLAS = {"cartografo": (14, 0, -14), "calderero": (-11, 0, -11), "cajero": (-31, 0, 40)}
+ANCLAS = {"cartografo": (14, 0, -14), "calderero": (-11, 0, -11), "cajero": (-31, 0, 40), "buzon": (-4, 0, 25)}
 YMIN, YMAX = -6, 40
 
 _rng = random.Random(1412)
@@ -767,6 +767,17 @@ def _tablon(m):
         m.set(SPAWN[0] + dx, -1, SPAWN[2] + dz, "minecraft:polished_andesite", marcar=False)
 
 
+def _buzon(m):
+    """Buzón del Diario junto al tablón (v0.9.12): poste de abeto, caja de madera con tapa y cartel."""
+    x, z = ANCLAS["buzon"][0], ANCLAS["buzon"][2]
+    m.set(x, -1, z, "minecraft:cobblestone", marcar=False)
+    m.set(x, 0, z, "minecraft:spruce_fence")
+    m.set(x, 1, z, "minecraft:stripped_spruce_wood[axis=x]")
+    m.set(x, 2, z, "minecraft:spruce_slab[type=bottom]")
+    m.set(x, 1, z - 1, "minecraft:lever[face=wall,facing=north,powered=false]")
+    m.cartel(x + 1, 1, z, "minecraft:spruce_wall_sign[facing=east]", ["✉ BUZÓN ✉", "Diario", "del día", "clic derecho"], color="dark_red")
+
+
 def _radio_empalizada(ang):
     cerca = min(abs((ang - a + math.pi) % (2 * math.pi) - math.pi) for a in (math.pi / 2, -math.pi / 2, math.pi))
     amp = _ss(0.1, 0.35, cerca)
@@ -1388,6 +1399,7 @@ def modelo():
     _granja(m)
     _mercado(m)
     _tablon(m)
+    _buzon(m)
     _pozo_viejo(m)
     _aserradero(m)
     _estanque(m)
