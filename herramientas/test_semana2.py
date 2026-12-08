@@ -109,6 +109,27 @@ def test_pescadora_por_dia():
     assert "cod" not in fun("topos_core", "npc/pescadora/aparecer_basico")  # sin pescado: rompe el espejo
 
 
+# --- Task 5 -----------------------------------------------------------------
+def test_senales2_por_dia():
+    t = fun("topos_semana2", "senales2/segundo")
+    orden = ["matches 8..", "agua_podrida", "matches 9..", "niebla", "matches 11..", "creeper",
+             "matches 12..", "jala", "matches 13..", "charcos_reloj"]
+    pos = [t.index(x) for x in orden]
+    assert pos == sorted(pos)
+    assert "topos:senales2/segundo" in fun("topos_semana2", "semana2/segundo")
+
+
+def test_senales2_lejos_de_las_obras():
+    for nombre in ("agua_podrida_jugador", "niebla_jugador", "jala", "charco_jugador"):
+        t = fun("topos_semana2", f"senales2/{nombre}")
+        assert "topos_camp_origen" in t and "topos_minas_origen" in t, nombre
+
+
+def test_senales2_admin_ver():
+    t = fun("topos_semana1", "admin/senales/ver")
+    assert "Noche de Marea" in t and "Creepers cargados" in t
+
+
 def main():
     filtro = sys.argv[1] if len(sys.argv) > 1 else ""
     pruebas = [(n, f) for n, f in sorted(globals().items()) if n.startswith("test_") and filtro in n]

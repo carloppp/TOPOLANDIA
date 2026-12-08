@@ -16,7 +16,7 @@ import sys
 import zipfile
 
 FORMATO = 121
-VERSION = "0.10.3"
+VERSION = "0.10.4"
 
 PACKS = {}
 
@@ -2663,7 +2663,8 @@ fn(S, "senales/grieta_minero", [
 fn(S, "admin/senales/temblor", ["function topos:senales/temblor"])
 fn(S, "admin/senales/ver", [
     'tellraw @s [{text:"Señales activas (día ",color:"gold"},{score:{name:"#dia",objective:"topos"}},{text:"): ",color:"gold"},'
-    '{text:"2 Topos y antorchas · 3 Tormenta de cobre y herrumbre · 4 Guardián y zombis que cavan · 5 Luna sin regeneración y el Marcado · 6 Temblores",color:"gray"}]',
+    '{text:"2 Topos y antorchas · 3 Tormenta de cobre y herrumbre · 4 Guardián y zombis que cavan · 5 Luna sin regeneración y el Marcado · 6 Temblores'
+    ' · 8 Agua podrida · 9 Niebla del pantano y brujas de a dos · 10 y 12 Noche de Marea · 11 Creepers cargados · 12 El pantano jala · 13 Charcos que jalan",color:"gray"}]',
 ])
 fn(S, "admin/senales/guardian", ["function topos:senales/guardian"])
 fn(S, "admin/senales/topos", ["function topos:senales/topo_salir"])
@@ -3166,6 +3167,117 @@ fn(S2, "semana2/modificar", [
     "attribute @s minecraft:attack_damage modifier add topos:s2_dano 0.15 add_multiplied_base",
     "execute store result entity @s Health float 1 run attribute @s minecraft:max_health get",
 ])
+# --- Señales de la semana 2 (v0.10.4): se suman a las de la semana 1, que siguen activas ---
+# 8 agua podrida · 9 niebla del pantano y brujas de a dos · 11 creepers cargados · 12 el pantano jala ·
+# 13 charcos con burbujas bajo tierra. (La 10, Noche de Marea, tiene su propia sección.)
+_OBRAS_FUERA = ["execute if entity @e[type=minecraft:marker,tag=topos_camp_origen,distance=..70] run return 0",
+                "execute if entity @e[type=minecraft:marker,tag=topos_minas_origen,distance=..120] run return 0"]
+_PANTANO = ["minecraft:swamp", "minecraft:mangrove_swamp"]
+js(S2, "data/topos/predicate/s2/pantano.json", {"condition": "minecraft:location_check",
+                                                "predicate": {"biomes": _PANTANO}})
+js(S2, "data/topos/predicate/s2/agua_podrida.json", {"condition": "minecraft:location_check", "predicate": {
+    "biomes": _PANTANO + ["minecraft:river", "minecraft:frozen_river"]}})
+js(S2, "data/topos/predicate/s2/bajo_tierra.json", {"condition": "minecraft:location_check", "predicate": {
+    "position": {"y": {"max": 50}}, "can_see_sky": False}})
+for _p in (10, 25):
+    js(S2, f"data/topos/predicate/s2/azar{_p}.json", {"condition": "minecraft:random_chance", "chance": _p / 100})
+S2_LOAD += ["scoreboard players set #s2_agua_t topos 0", "scoreboard players set #s2_niebla_t topos 0"]
+S2_SEGUNDO += ["function topos:senales2/segundo"]
+fn(S2, "senales2/segundo", [
+    "execute unless score #dia topos matches 8.. run return 0",
+    "scoreboard players add #s2_agua_t topos 1",
+    "execute if score #s2_agua_t topos matches 20.. run function topos:senales2/agua_podrida",
+    "execute unless score #dia topos matches 9.. run return 0",
+    "scoreboard players add #s2_niebla_t topos 1",
+    "execute if score #s2_niebla_t topos matches 30.. if score #hora ls matches 13000..23000 run function topos:senales2/niebla",
+    "execute if score #s2_niebla_t topos matches 30.. run scoreboard players set #s2_niebla_t topos 0",
+    "execute as @a at @s as @e[type=minecraft:witch,tag=!topos_s2w,distance=..48] at @s if predicate topos:s2/pantano run function topos:senales2/bruja_pareja",
+    "execute unless score #dia topos matches 11.. run return 0",
+    "execute as @a at @s as @e[type=minecraft:creeper,tag=!topos_s2c,distance=..48] run function topos:senales2/creeper",
+    "execute unless score #dia topos matches 12.. run return 0",
+    "execute as @a[gamemode=survival] at @s if block ~ ~ ~ minecraft:water if predicate topos:s2/pantano if entity @e[type=minecraft:drowned,distance=..4] run function topos:senales2/jala",
+    "execute unless score #dia topos matches 13.. run return 0",
+    "function topos:senales2/charcos_reloj",
+    "execute as @e[type=minecraft:marker,tag=topos_charco] at @s run function topos:senales2/charco_tick",
+])
+# 8 · El agua está podrida
+fn(S2, "senales2/agua_podrida", [
+    "scoreboard players set #s2_agua_t topos 0",
+    "execute as @a[gamemode=survival] at @s if block ~ ~ ~ minecraft:water if predicate topos:s2/agua_podrida run function topos:senales2/agua_podrida_jugador",
+])
+fn(S2, "senales2/agua_podrida_jugador", _OBRAS_FUERA + [
+    "execute store result score #n topos if entity @e[type=minecraft:drowned,distance=..16]",
+    "execute if score #n topos matches 2.. run return 0",
+    "execute store result score #r topos run random value 1..4",
+    "execute if score #r topos matches 1 positioned ~10 ~-1 ~ if block ~ ~ ~ minecraft:water run return run function topos:senales2/ahogado_nuevo",
+    "execute if score #r topos matches 2 positioned ~-10 ~-1 ~ if block ~ ~ ~ minecraft:water run return run function topos:senales2/ahogado_nuevo",
+    "execute if score #r topos matches 3 positioned ~ ~-1 ~10 if block ~ ~ ~ minecraft:water run return run function topos:senales2/ahogado_nuevo",
+    "execute if score #r topos matches 4 positioned ~ ~-1 ~-10 if block ~ ~ ~ minecraft:water run return run function topos:senales2/ahogado_nuevo",
+])
+fn(S2, "senales2/ahogado_nuevo", [
+    'summon minecraft:drowned ~ ~ ~ {Tags:["topos_visto","topos_s2_nuevo"]}',
+    "execute as @e[type=minecraft:drowned,tag=topos_s2_nuevo,distance=..1] if predicate topos:s2/azar25 run item replace entity @s weapon.mainhand with minecraft:trident",
+    "tag @e[type=minecraft:drowned,tag=topos_s2_nuevo,distance=..1] remove topos_s2_nuevo",
+    "particle minecraft:bubble_column_up ~ ~1 ~ 0.4 0.6 0.4 0.05 30",
+])
+# 9 · Niebla del pantano y brujas de a dos
+fn(S2, "senales2/niebla", [
+    "execute as @a[gamemode=survival] at @s if predicate topos:s2/pantano run function topos:senales2/niebla_jugador",
+])
+fn(S2, "senales2/niebla_jugador", _OBRAS_FUERA + [
+    "effect give @s minecraft:blindness 2 0 true",
+    "particle minecraft:cloud ~ ~1 ~ 4 0.6 4 0.01 120",
+    'title @s actionbar {text:"La niebla del pantano te envuelve...",color:"dark_green"}',
+])
+fn(S2, "senales2/bruja_pareja", [
+    "tag @s add topos_s2w",
+    "execute if entity @e[type=minecraft:marker,tag=topos_camp_origen,distance=..70] run return 0",
+    "execute if entity @e[type=minecraft:witch,distance=0.1..8] run return 0",
+    'summon minecraft:witch ~1 ~ ~1 {Tags:["topos_visto","topos_s2w"]}',
+])
+# 11 · Creepers cargados
+fn(S2, "senales2/creeper", [
+    "tag @s add topos_s2c",
+    "execute if predicate topos:s2/azar10 run data merge entity @s {powered:1b}",
+])
+# 12 · El pantano jala
+fn(S2, "senales2/jala", _OBRAS_FUERA + [
+    "tp @s ~ ~-0.4 ~",
+    'title @s actionbar {text:"¡Algo te jala hacia el fondo!",color:"dark_aqua"}',
+    "particle minecraft:bubble ~ ~0.5 ~ 0.4 0.4 0.4 0.05 20",
+])
+# 13 · Temblores de agua: charcos con columna de burbujas que jala (60 s)
+fn(S2, "senales2/charcos_reloj", [
+    "execute unless score #charco_max topos matches 1.. store result score #charco_max topos run random value 480..720",
+    "scoreboard players add #charco_t topos 1",
+    "execute if score #charco_t topos < #charco_max topos run return 0",
+    "scoreboard players set #charco_t topos 0",
+    "execute store result score #charco_max topos run random value 480..720",
+    "execute as @a[gamemode=survival] at @s if predicate topos:s2/bajo_tierra run function topos:senales2/charco_jugador",
+])
+fn(S2, "senales2/charco_jugador", _OBRAS_FUERA + [
+    "execute positioned ~3 ~-1 ~2 if block ~ ~ ~ #minecraft:base_stone_overworld if block ~ ~1 ~ #minecraft:air run return run function topos:senales2/charco",
+    "execute positioned ~-2 ~-1 ~3 if block ~ ~ ~ #minecraft:base_stone_overworld if block ~ ~1 ~ #minecraft:air run return run function topos:senales2/charco",
+    "execute positioned ~2 ~-1 ~-3 if block ~ ~ ~ #minecraft:base_stone_overworld if block ~ ~1 ~ #minecraft:air run return run function topos:senales2/charco",
+])
+fn(S2, "senales2/charco", [
+    "# Agua sobre magma: la columna de burbujas jala hacia abajo. Se deshace sola a los 60 s (vuelve a piedra).",
+    "setblock ~ ~-1 ~ minecraft:magma_block",
+    "setblock ~ ~ ~ minecraft:water",
+    'summon minecraft:marker ~ ~ ~ {Tags:["topos_charco"]}',
+    "scoreboard players set @e[type=minecraft:marker,tag=topos_charco,distance=..0.5] topos_t 60",
+    "playsound minecraft:block.bubble_column.whirlpool_ambient hostile @a[distance=..16] ~ ~ ~ 1 0.8",
+    'tellraw @a[distance=..16] {text:"El suelo se moja... ¡un charco jala hacia abajo!",color:"dark_aqua",italic:true}',
+])
+fn(S2, "senales2/charco_tick", [
+    "scoreboard players remove @s topos_t 1",
+    "execute if score @s topos_t matches 1.. run return 0",
+    "execute if block ~ ~ ~ minecraft:water run setblock ~ ~ ~ minecraft:stone",
+    "execute if block ~ ~-1 ~ minecraft:magma_block run setblock ~ ~-1 ~ minecraft:stone",
+    "kill @s",
+])
+S2_LOAD += ["scoreboard objectives add topos_t dummy"]
+
 # (aquí van las secciones de la semana 2; al final, _cerrar_semana2() escribe load/segundo/al_cambiar_dia)
 
 
