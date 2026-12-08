@@ -191,9 +191,48 @@ def test_escultor_cascara_y_pasos():
 
 
 def test_obra_generica():
+    import re
     t = fun("topos_semana2", "admin/construir/foco_raices")
     assert "forceload add" in t
+    fl = re.search(r"forceload add (.*)", t).group(1).split()
+    assert len(fl) == 4, fl          # columnas: x1 z1 x2 z2
     assert "schedule function topos:foco_raices/construir/" in fun("topos_semana2", "foco_raices/construir/medir")
+
+
+def test_focos_por_dia():
+    for fid, dia in (("raices", 10), ("lodo", 11), ("huesos", 12)):
+        r = fun("topos_semana2", f"focos/{fid}/revisar")
+        assert f"unless score #dia topos matches {dia}.." in r.splitlines()[0]
+
+
+def test_marea_no_se_duplica():
+    t = fun("topos_semana2", "focos/recalcular_marea")
+    assert "scoreboard players set #marea topos 0" in t
+    for fid in ("raices", "lodo", "huesos"):
+        assert f"if score #foco_{fid} topos matches 1 run scoreboard players add #marea topos 1" in t
+    c = fun("topos_semana2", "focos/raices/completar")
+    assert "#foco_raices topos matches 1 run return 0" in c.splitlines()[0]
+
+
+def test_foco_sin_ancla_avisa():
+    t = fun("topos_semana2", "focos/rastro")
+    assert "unless entity @e[type=minecraft:marker,tag=topos_a_templo" in t
+    d = fun("topos_semana2", "semana2/al_cambiar_dia")
+    assert "unless entity @e[type=minecraft:marker,tag=topos_a_foco_lodo" in d
+
+
+def test_focos_organicos():
+    import focos as F
+    for fid, foco in F.FOCOS.items():
+        x1, y1, z1, x2, y2, z2 = foco.CAJA
+        assert x2 - x1 >= 30 and z2 - z1 >= 30, fid  # miniarenas amplias
+
+
+def test_focos_mobs_en_equipo():
+    for fid in ("raices", "lodo", "huesos"):
+        for n in (1, 2):
+            assert "team join topos_foco" in fun("topos_semana2", f"focos/{fid}/ola{n}")
+    assert "max_health" in fun("topos_semana2", "focos/huesos/pescador")
 
 
 def main():

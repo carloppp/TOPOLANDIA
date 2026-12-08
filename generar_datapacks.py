@@ -16,7 +16,7 @@ import sys
 import zipfile
 
 FORMATO = 121
-VERSION = "0.10.6"
+VERSION = "0.10.7"
 
 PACKS = {}
 
@@ -3601,7 +3601,7 @@ def obra(nombre, pasos, caja, ancla_tag, pack, al_terminar, costura=None, arbol=
     ymin, ymax = -64 - y1, 319 - y2
     m = 12                                   # margen del anillo de medición y la costura
     fx1, fz1, fx2, fz2 = x1 - m - 2, z1 - m - 2, x2 + m + 2, z2 + m + 2
-    fl = f"~{fx1} ~ ~{fz1} ~{fx2} ~ ~{fz2}"
+    fl = f"~{fx1} ~{fz1} ~{fx2} ~{fz2}"
     base = f"{nombre}/construir"
     # Muestras de suelo en un anillo alrededor de la caja (fuera de la obra: al reconstruir no se mide a sí misma)
     cx, cz = (x1 + x2) // 2, (z1 + z2) // 2
@@ -3686,6 +3686,202 @@ def obra(nombre, pasos, caja, ancla_tag, pack, al_terminar, costura=None, arbol=
         msg("@s", f"Obra de {titulo} cancelada (lo ya puesto se queda).", "red"),
     ])
     fn(pack, f"admin/construir/ir_{nombre}", [f"tp @s {org}"])
+
+
+# --- Los tres focos de corrupción (v0.10.7) ---------------------------------------------------------------
+# Miniarenas hundidas cerca del pantano. Cada una se activa desde su día: alguien a ≤12 del centro empieza las
+# oleadas; si se van todos (≥34) se reinicia. Al limpiarla se rompe el núcleo, baja un tercio la marea del Templo
+# y se apaga su rastro de partículas.
+import focos as FO  # noqa: E402
+
+TEMPLO_ANC = "@e[type=minecraft:marker,tag=topos_a_templo,limit=1]"
+# La marea del Templo (tapón de agua del Atrio). La Task 9 la llena con los /fill de verdad.
+fn(S2, "templo/marea/aplicar", ["# Ajusta el agua del Atrio a #marea (0..3 focos limpios)"])
+S2_LOAD += [
+    "team add topos_foco",
+    "team modify topos_foco friendlyFire false",
+    'bossbar add topos:pescador {text:"El Pescador Hueco",color:"dark_aqua"}',
+    "bossbar set topos:pescador color green",
+    "bossbar set topos:pescador max 120",
+    "bossbar set topos:pescador visible false",
+    "execute unless score #marea topos matches 0.. run scoreboard players set #marea topos 0",
+    "execute unless score #rastro_t topos matches 0.. run scoreboard players set #rastro_t topos 0",
+]
+_CABEZA = {"raices": "minecraft:mangrove_roots", "lodo": "minecraft:mud", "huesos": "minecraft:bone_block"}
+
+
+def _mob_foco(fid, tipo):
+    tags = f'Tags:["topos_visto","topos_nuevo","topos_foco_mob","topos_fm_{fid}"],PersistenceRequired:1b'
+    casco = f',equipment:{{head:{{id:"{_CABEZA[fid]}",count:1}}}},drop_chances:{{head:0.0f}}'
+    return {
+        "z": f"summon minecraft:zombie ~ ~ ~ {{{tags}{casco}}}",
+        "w": f"summon minecraft:witch ~ ~ ~ {{{tags}}}",
+        "s": f"summon minecraft:slime ~ ~ ~ {{{tags},Size:1}}",
+        "d": f"summon minecraft:drowned ~ ~ ~ {{{tags}{casco}}}",
+        "k": f"summon minecraft:skeleton ~ ~ ~ {{{tags}{casco}}}",
+        "b": f"summon minecraft:bogged ~ ~ ~ {{{tags}{casco}}}",
+    }[tipo]
+
+
+_OLAS = {"raices": ["zzzw", "zzzww", "zzzzww"], "lodo": ["sssd", "sssdd", "ssssdd"], "huesos": ["kkkkk", "kkkbbb", "kk"]}
+for _fid, _fo in FO.FOCOS.items():
+    _anc = f"@e[type=minecraft:marker,tag=topos_a_foco_{_fid},limit=1]"
+    _f = f"focos/{_fid}"
+    obra(f"foco_{_fid}", _fo.pasos(), _fo.CAJA, f"topos_a_foco_{_fid}", S2, al_terminar=[
+        f"# Si el foco ya estaba limpio, el núcleo nuevo se rompe de una vez",
+        f"execute if score #foco_{_fid} topos matches 1 at {_anc} run {_fo.romper()[0]}",
+        "execute if score #focos_cadena topos matches 1 run schedule function topos:focos/cadena 40t replace",
+    ], arbol=_fo.ARBOL, titulo=_fo.NOMBRE)
+    S2_LOAD += [f"execute unless score #foco_{_fid} topos matches 0.. run scoreboard players set #foco_{_fid} topos 0",
+                f"execute unless score #fo_{_fid} topos matches 0.. run scoreboard players set #fo_{_fid} topos 0"]
+    _pts = _fo.puntos_olas()
+    for _n, _ola in enumerate(_OLAS[_fid], 1):
+        _lineas = [f"execute positioned ~{_pts[i % 6][0]} ~{_pts[i % 6][1]} ~{_pts[i % 6][2]} run {_mob_foco(_fid, t)}"
+                   for i, t in enumerate(_ola)]
+        if _fid == "huesos" and _n == 3:
+            _lineas.append(f"execute positioned ~ ~{FO.PISO} ~4 run function topos:focos/huesos/pescador")
+        fn(S2, f"{_f}/ola{_n}", _lineas + ["team join topos_foco @e[tag=topos_nuevo]",
+                                            "tag @e[tag=topos_nuevo] remove topos_nuevo"])
+    fn(S2, f"{_f}/revisar", [
+        f"execute unless score #dia topos matches {_fo.DIA}.. run return 0",
+        f"execute if score #foco_{_fid} topos matches 1 run return 0",
+        f"execute if score #fo_{_fid} topos matches 0 at {_anc} if entity @a[distance=..12,gamemode=!spectator,gamemode=!creative] run return run function topos:{_f}/iniciar",
+        f"execute if score #fo_{_fid} topos matches 1.. at {_anc} run function topos:{_f}/avanzar",
+    ])
+    fn(S2, f"{_f}/iniciar", [
+        f"scoreboard players set #fo_{_fid} topos 1",
+        f'title @a[distance=..34] subtitle {{text:"{_fo.NOMBRE}",color:"dark_green"}}',
+        'title @a[distance=..34] title {text:"Oleada 1",color:"red"}',
+        "playsound minecraft:event.raid.horn hostile @a[distance=..48] ~ ~ ~ 1 0.9",
+        f"function topos:{_f}/ola1",
+    ])
+    _final = "El Pescador Hueco" if _fid == "huesos" else "Oleada final"
+    fn(S2, f"{_f}/avanzar", [
+        f"execute unless entity @a[distance=..34,gamemode=!spectator] run return run function topos:{_f}/reiniciar",
+        f"execute if entity @e[tag=topos_fm_{_fid}] run return 0",
+        f"scoreboard players add #fo_{_fid} topos 1",
+        f"execute if score #fo_{_fid} topos matches 4.. run return run function topos:{_f}/completar",
+        f'execute if score #fo_{_fid} topos matches 2 run title @a[distance=..34] title {{text:"Oleada 2",color:"red"}}',
+        f'execute if score #fo_{_fid} topos matches 3 run title @a[distance=..34] title {{text:"{_final}",color:"dark_red"}}',
+        "playsound minecraft:event.raid.horn hostile @a[distance=..48] ~ ~ ~ 1 0.9",
+        f"execute if score #fo_{_fid} topos matches 2 run function topos:{_f}/ola2",
+        f"execute if score #fo_{_fid} topos matches 3 run function topos:{_f}/ola3",
+    ])
+    fn(S2, f"{_f}/reiniciar", [
+        f"kill @e[tag=topos_fm_{_fid}]",
+        f"scoreboard players set #fo_{_fid} topos 0",
+        "bossbar set topos:pescador visible false" if _fid == "huesos" else "# -",
+        msg("@a", f"Se fueron todos del {_fo.NOMBRE}: las oleadas empiezan de nuevo.", "red"),
+    ])
+    fn(S2, f"{_f}/completar", [
+        f"execute if score #foco_{_fid} topos matches 1 run return 0",
+        f"scoreboard players set #foco_{_fid} topos 1",
+        f"scoreboard players set #fo_{_fid} topos 0",
+        f"kill @e[tag=topos_fm_{_fid}]",
+        "bossbar set topos:pescador visible false" if _fid == "huesos" else "# -",
+        *_fo.romper(),
+        "summon minecraft:experience_orb ~ ~-4 ~ {Value:60}",
+        f'title @a[distance=..60] title {{text:"{_fo.NOMBRE} limpio",color:"green"}}',
+        f'tellraw @a [{PREFIX},{{selector:"@p[gamemode=!spectator]",color:"aqua"}},{{text:" cerró el {_fo.NOMBRE}. La marea del Templo baja.",color:"green"}}]',
+        "function topos:focos/recalcular_marea",
+        "function topos:templo/marea/aplicar",
+        msg("@a", "La marea bajó del todo: el frontón del Templo Ahogado queda a la vista.", "dark_aqua").replace(
+            "tellraw", "execute if score #marea topos matches 3 run tellraw", 1),
+    ])
+    fn(S2, f"{_f}/rearmar", [
+        f"kill @e[tag=topos_fm_{_fid}]",
+        f"scoreboard players set #foco_{_fid} topos 0",
+        f"scoreboard players set #fo_{_fid} topos 0",
+        *[f"execute at {_anc} run {c}" for c in _fo.nucleo()],
+    ])
+    fn(S2, f"admin/foco/{_fid}/limpiar", [
+        f"execute unless entity {_anc} run return run " + msg("@s", f"No hay {_fo.NOMBRE} cargado (constrúyelo o acércate).", "red"),
+        f"execute at {_anc} run function topos:{_f}/completar",
+    ])
+    fn(S2, f"admin/foco/{_fid}/reiniciar", [
+        f"function topos:{_f}/rearmar",
+        "function topos:focos/recalcular_marea",
+        "function topos:templo/marea/aplicar",
+        msg("@s", f"{_fo.NOMBRE} rearmado (núcleo puesto, sin limpiar).", "green"),
+    ])
+    fn(S2, f"admin/foco/{_fid}/aqui", [
+        f"# Mueve el {_fo.NOMBRE} a tus pies y lo construye ahí",
+        "execute if score #obra topos matches 1 run return run " + msg("@s", "Ya hay una obra en curso. Espera a que termine.", "red"),
+        f"kill @e[type=minecraft:marker,tag=topos_a_foco_{_fid}]",
+        f"function topos:admin/construir/foco_{_fid}",
+    ])
+    S2_DIA += [
+        f"execute unless score #dia topos matches {_fo.DIA}.. run function topos:{_f}/rearmar",
+        f"execute if score #dia topos matches {_fo.DIA}.. unless score #foco_{_fid}_lista topos matches 1 "
+        f"unless entity @e[type=minecraft:marker,tag=topos_a_foco_{_fid}] run "
+        f'tellraw @a[gamemode=creative] [{PREFIX},{{text:"Falta el {_fo.NOMBRE}: párate cerca del pantano y usa /function topos:admin/construir/foco_{_fid}",color:"red"}}]',
+    ]
+    S2_SEGUNDO += [f"function topos:{_f}/revisar"]
+
+fn(S2, "focos/huesos/pescador", [
+    'summon minecraft:bogged ~ ~ ~ {CustomName:' + txt("El Pescador Hueco", "dark_aqua", bold=True)
+    + ',CustomNameVisible:1b,PersistenceRequired:1b,CanPickUpLoot:0b,'
+    'Tags:["topos_visto","topos_nuevo","topos_jefe","topos_s2_jefe","topos_pescador","topos_foco_mob","topos_fm_huesos"],'
+    'equipment:{mainhand:{id:"minecraft:trident",count:1},head:{id:"minecraft:chainmail_helmet",count:1}},'
+    "drop_chances:{mainhand:0.0f,head:0.0f},"
+    'attributes:[{id:"minecraft:max_health",base:120},{id:"minecraft:scale",base:1.4},'
+    '{id:"minecraft:attack_damage",base:9},{id:"minecraft:armor",base:8},{id:"minecraft:knockback_resistance",base:0.6},'
+    '{id:"minecraft:follow_range",base:40},{id:"minecraft:movement_speed",base:0.27}],Health:120f}',
+    "bossbar set topos:pescador players @a[distance=..48]",
+    "bossbar set topos:pescador value 120",
+    "bossbar set topos:pescador visible true",
+    "playsound minecraft:entity.elder_guardian.curse hostile @a[distance=..48] ~ ~ ~ 1 0.7",
+])
+fn(S2, "focos/huesos/barra", [
+    "execute unless entity @e[tag=topos_pescador] run return run bossbar set topos:pescador visible false",
+    "execute store result bossbar topos:pescador value run data get entity @e[tag=topos_pescador,limit=1] Health",
+    "execute at @e[tag=topos_pescador,limit=1] run bossbar set topos:pescador players @a[distance=..48]",
+])
+fn(S2, "focos/recalcular_marea", [
+    "# #marea = focos limpios (0..3); nunca se cuenta dos veces el mismo",
+    "scoreboard players set #marea topos 0",
+] + [f"execute if score #foco_{_fid} topos matches 1 run scoreboard players add #marea topos 1" for _fid in FO.FOCOS])
+# Rastro: cada 2 s, partículas verdes desde cada foco activo hasta el ancla del Templo (la Task 9 la mantiene
+# cargada con forceload, así que se encuentra aunque esté lejos).
+fn(S2, "focos/rastro", [
+    f"execute unless entity {TEMPLO_ANC} run return 0",
+] + [f"execute if score #dia topos matches {_fo.DIA}.. unless score #foco_{_fid} topos matches 1 "
+     f"at @e[type=minecraft:marker,tag=topos_a_foco_{_fid},limit=1] if entity @a[distance=..96] "
+     f"facing entity {TEMPLO_ANC} feet run function topos:focos/rastro_inicio" for _fid, _fo in FO.FOCOS.items()])
+fn(S2, "focos/rastro_inicio", ["scoreboard players set #rp topos 70", "function topos:focos/rastro_paso"])
+fn(S2, "focos/rastro_paso", [
+    "particle minecraft:dust{color:[0.3,0.95,0.35],scale:1.6} ~ ~1.5 ~ 0.2 0.2 0.2 0 2 force @a[distance=..64]",
+    "scoreboard players remove #rp topos 1",
+    "execute if score #rp topos matches 1.. unless entity @e[type=minecraft:marker,tag=topos_a_templo,distance=..5] "
+    "positioned ^ ^ ^3 run function topos:focos/rastro_paso",
+])
+S2_SEGUNDO += [
+    "execute if score #fo_huesos topos matches 3 run function topos:focos/huesos/barra",
+    "# El piso de lodo del Foco de Lodo frena",
+    f"execute if score #dia topos matches 11.. at @e[type=minecraft:marker,tag=topos_a_foco_lodo,limit=1] positioned ~-17 ~-9 ~-17 "
+    "as @a[dx=34,dy=6,dz=34,gamemode=!spectator,gamemode=!creative] at @s if block ~ ~-0.2 ~ minecraft:mud "
+    "run effect give @s minecraft:slowness 2 0 true",
+    "scoreboard players add #rastro_t topos 1",
+    "execute if score #rastro_t topos matches 2.. run function topos:focos/rastro",
+    "execute if score #rastro_t topos matches 2.. run scoreboard players set #rastro_t topos 0",
+]
+S2_DIA += ["function topos:focos/recalcular_marea", "function topos:templo/marea/aplicar"]
+# Construir los tres en cadena: cada uno en su ancla, o en tus pies el que no tenga (uno tras otro).
+fn(S2, "admin/construir/focos", [
+    "# Reconstruye, uno tras otro, los focos que ya tienen ancla. Los nuevos: admin/construir/foco_<id> donde te pares.",
+    "execute if score #obra topos matches 1 run return run " + msg("@s", "Ya hay una obra en curso. Espera a que termine.", "red"),
+    "scoreboard players set #focos_cadena topos 1",
+    "scoreboard players set #focos_i topos 0",
+    "function topos:focos/cadena",
+])
+fn(S2, "focos/cadena", [
+    "scoreboard players add #focos_i topos 1",
+] + [f"execute if score #focos_i topos matches {i} if entity @e[type=minecraft:marker,tag=topos_a_foco_{_fid}] "
+     f"run return run function topos:admin/construir/foco_{_fid}" for i, _fid in enumerate(FO.FOCOS, 1)] + [
+    f"execute if score #focos_i topos matches {i} run return run function topos:focos/cadena" for i in range(1, 4)] + [
+    "scoreboard players set #focos_cadena topos 0",
+    'tellraw @a[gamemode=creative] [{text:"[TOPOS] ",color:"gold"},{text:"Focos: los que faltan se construyen uno por uno donde te pares, con /function topos:admin/construir/foco_raices, foco_lodo o foco_huesos.",color:"yellow"}]',
+])
 
 
 # (aquí van las secciones de la semana 2; al final, _cerrar_semana2() escribe load/segundo/al_cambiar_dia)
