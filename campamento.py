@@ -1053,31 +1053,48 @@ def maquina_partes(x0, zb, f):
 
 
 def _maquina(m, x0, zb, f, luz):
-    """Tragamonedas minera (4 de ancho): gabinete de pizarra pulida con molduras de cobre y oro,
-    rodillos sobre calcita, focos de cobre, pararrayos de cobre y una ficha de oro girando encima."""
+    """Tragamonedas en nicho (diseño de Carlo, v0.9.3): marco de troncos de roble oscuro con alero de abeto y ménsulas,
+    letrero TRAGAMONEDAS, farol colgando a la izquierda, franjas de cobre cortado (cincelado en las puntas) arriba y abajo
+    de los 3 rodillos sobre calcita, panel negro con la palanca y una lámpara de cobre encima, base de ladrillo de piedra.
+    Los rodillos y la palanca quedan a la altura de los ojos (y=2)."""
     xl, zf, rodillos = maquina_partes(x0, zb, f)
     atras = "north" if f == "south" else "south"
-    xa, xb = x0, x0 + 3
+    zd = zf + (1 if f == "south" else -1)          # una fila más hacia el pasillo (alero y ménsulas)
+    izq = rodillos[0] if f == "south" else rodillos[2]
+    x2 = CASINO_CAJA[1]
     for x in range(x0, x0 + 4):
-        lado = x in (xa, xb)
-        m.set(x, 0, zb, "minecraft:polished_deepslate")
-        m.set(x, 1, zb, "minecraft:calcite" if x in rodillos else "minecraft:polished_deepslate")
-        m.set(x, 2, zb, "minecraft:gold_block" if lado else "minecraft:deepslate_tiles")
-        m.set(x, 3, zb, "minecraft:waxed_cut_copper" if lado else luz)
-        m.set(x, 4, zb, f"minecraft:waxed_cut_copper_stairs[facing={'east' if x == xa else 'west'},half=bottom]" if lado
-              else "minecraft:waxed_chiseled_copper")
-        if x in rodillos:
-            m.set(x, 0, zf, f"minecraft:polished_deepslate_stairs[facing={atras},half=bottom]")
-            m.set(x, 1, zf, "minecraft:air")
-            m.set(x, 2, zf, f"minecraft:waxed_cut_copper_stairs[facing={atras},half=top]")
-        else:
-            m.set(x, 0, zf, "minecraft:waxed_chiseled_copper")
-            m.set(x, 2, zf, "minecraft:gold_block")
-        m.set(x, 3, zf, "minecraft:air")
-    m.set(x0 + 1, 5, zb, "minecraft:waxed_lightning_rod[facing=up]")
-    m.set(x0 + 2, 5, zb, "minecraft:waxed_lightning_rod[facing=up]")
-    m.set(xl, 1, zf, f"minecraft:lever[face=wall,facing={f},powered=false]")
-    m.cartel(rodillos[1], 3, zf, f"minecraft:spruce_wall_sign[facing={f}]", ["", "★ 1 ficha ★", "", ""], color="yellow", glow=True)
+        punta = x in (x0, x0 + 3)
+        cobre = "minecraft:waxed_chiseled_copper" if punta else "minecraft:waxed_cut_copper"
+        m.set(x, 0, zb, "minecraft:stone_bricks")
+        m.set(x, 0, zf, "minecraft:stone_bricks")
+        m.set(x, 1, zb, "minecraft:stone_bricks")
+        m.set(x, 1, zf, cobre)
+        m.set(x, 2, zb, "minecraft:calcite" if x in rodillos else "minecraft:polished_blackstone")
+        m.set(x, 2, zf, "minecraft:air")
+        m.set(x, 3, zb, "minecraft:dark_oak_planks")
+        m.set(x, 3, zf, luz if x == xl else cobre)
+        m.set(x, 4, zb, "minecraft:dark_oak_planks")
+        m.set(x, 4, zf, "minecraft:air")
+        m.set(x, 5, zb, "minecraft:air")
+        m.set(x, 5, zf, "minecraft:spruce_planks")
+        m.set(x, 6, zf, "minecraft:spruce_slab[type=bottom]")
+    # Postes de roble oscuro a los lados, con base de ladrillo y ménsulas bajo el alero
+    for x in (x0 - 1, x0 + 4):
+        if x >= x2:
+            continue
+        for z in (zb, zf):
+            m.set(x, 0, z, "minecraft:stone_bricks")
+            m.fill(x, 1, z, x, 4, z, "minecraft:dark_oak_log[axis=y]")
+        m.set(x, 5, zf, "minecraft:spruce_planks")
+        m.set(x, 0, zd, f"minecraft:stone_brick_stairs[facing={atras},half=bottom]")
+        m.set(x, 4, zd, f"minecraft:spruce_stairs[facing={atras},half=top]")
+    # Alero de abeto que sobresale hacia el pasillo
+    for x in range(x0 - 1, x0 + 5):
+        if x < x2:
+            m.set(x, 5, zd, f"minecraft:spruce_stairs[facing={atras},half=bottom]")
+    m.set(izq, 4, zf, "minecraft:lantern[hanging=true]")
+    m.set(xl, 2, zf, f"minecraft:lever[face=wall,facing={f},powered=false]")
+    m.cartel(rodillos[1], 4, zf, f"minecraft:oak_wall_sign[facing={f}]", ["", "TRAGAMONEDAS", "1 ficha", ""], color="black")
 
 
 # Basureros: tolvas (se abren o se les tira la basura encima). Cada segundo se vacían (marcadores topos_basurero).
@@ -1144,7 +1161,7 @@ def _casino(m):
             m.set(x, 6 + k, z1 + k, "minecraft:spruce_stairs[facing=south,half=top]")
             m.set(x, 6 + k, z2 - k, "minecraft:spruce_stairs[facing=north,half=top]")
         m.fill(x, 7, cz, x, 13, cz, "minecraft:stripped_spruce_log[axis=y]")
-        for z in (cz - 4, cz + 4):
+        for z in (cz - 3, cz + 3):
             m.set(x, 5, z, "minecraft:lantern[hanging=true]")
     m.fill(x1 + 1, 14, cz, x2 - 1, 14, cz, "minecraft:stripped_spruce_log[axis=x]")
     for x in range((x1 + x2) // 2 - 10, x2, 5):
