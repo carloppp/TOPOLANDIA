@@ -16,7 +16,7 @@ import sys
 import zipfile
 
 FORMATO = 121
-VERSION = "0.10.0"
+VERSION = "0.10.1"
 
 PACKS = {}
 
@@ -382,20 +382,32 @@ fn(C, "admin/iniciar_campana", [
     'title @a subtitle {text:"El valle despierta",color:"gray"}',
     "execute as @a at @s run playsound minecraft:event.raid.horn master @s ~ ~ ~ 1 1",
 ])
-fn(C, "admin/semana1", [
+# Reglas de cada semana. admin/dia/N las aplica solas (v0.10.1); admin/semana1|2 quedan como atajo.
+fn(C, "admin/semana/aplicar1", [
     "scoreboard players set #semana topos 1",
+    "execute if score #acto topos matches 2.. run scoreboard players set #acto topos 1",
     "difficulty normal",
     "gamerule minecraft:keep_inventory true",
-    msg("@s", "Semana 1 aplicada: Normal y keep_inventory activado.", "green"),
+    'datapack disable "file/topos_semana2.zip"',
 ])
-fn(C, "admin/semana2", [
-    "# Requiere subir topos_semana2.zip antes.",
+fn(C, "admin/semana/aplicar2", [
+    "# Requiere topos_semana2.zip en la carpeta datapacks.",
     "scoreboard players set #semana topos 2",
     "scoreboard players set #acto topos 2",
     "difficulty hard",
     "gamerule minecraft:keep_inventory false",
+    "# Al activar el pack se recargan los datapacks: después de cargar, la semana 2 se pone al día con #dia",
+    "schedule function topos:dia/despues_de_cargar 20t replace",
     'datapack enable "file/topos_semana2.zip"',
+])
+fn(C, "dia/despues_de_cargar", ["function #topos:dia"])
+fn(C, "admin/semana1", [
+    "function topos:admin/semana/aplicar1",
+    msg("@s", "Semana 1 aplicada: Normal y keep_inventory activado.", "green"),
+])
+fn(C, "admin/semana2", [
     msg("@s", "Semana 2 aplicada: Hard y sin keep_inventory.", "green"),
+    "function topos:admin/semana/aplicar2",
 ])
 fn(C, "admin/semana3", [
     "scoreboard players set #semana topos 3",
@@ -1199,6 +1211,41 @@ DIAS = {
         "Llegó el día, monkeys. Bajen juntos y nadie se me separa.",
         "Mucha suerte. Aquí los espero con la fogata encendida.",
     ]),
+    # Semana 2 · La corrupción se extiende (v0.10.1)
+    8: ("Lunes 21", "La Pescadora", [
+        "¡Qué equipo, monkeys! El Fragmento de Piedra ya es nuestro. Pero la Grieta no se quedó quieta: la corrupción bajó al pantano.",
+        "Llegó la Pescadora y puso su muelle a la orilla del pantano. Por ahora les cambia pescado y Perlas por Núcleos. Les apunté el pantano en el Diario.",
+        "Ojo, que desde hoy el mundo pega más duro: los monstruos traen más vida y más fuerza, y si se mueren, se les cae todo. Cuídense entre ustedes.",
+    ]),
+    9: ("Martes 22", "Perlas Abisales", [
+        "Los guardianes del mar y los Ahogados de la Marea sueltan Perlas Abisales. Con eso la Pescadora va a forjar algo bueno, se los prometo.",
+        "Les marqué en el Diario el monumento más cercano. Armen una granja allí y vayan juntando.",
+        "Chisme del día: el Casino ya paga Perlas. No se gasten todo, ¿va?",
+    ]),
+    10: ("Miércoles 23", "Primer foco", [
+        "Encontramos el primer foco de corrupción: el Foco de Raíces. Mientras siga vivo, la marea tapa la entrada del Templo Ahogado.",
+        "Límpienlo y el agua baja un tercio. Van a ver el rastro verde que sale de él hacia el Templo.",
+        "Y esta noche sube la marea. El agua no es segura: de cualquier charco salen ahogados. Nadie duerme.",
+    ]),
+    11: ("Jueves 24", "Marea", [
+        "¡La Pescadora ya forja la armadura de Marea! Cada pieza pide Perlas Abisales y la misma pieza de Cobre Cargado.",
+        "Con el set completo respiran bajo el agua, nadan como delfines y tienen cuatro corazones extra. Y los rayos siguen sin hacerles nada.",
+        "Apareció el segundo foco, el Foco de Lodo. Ojo con el piso, que los frena.",
+    ]),
+    12: ("Viernes 25", "Noche de Marea", [
+        "Último foco: el Foco de Huesos. Lo cuida el Pescador Hueco. Cuando caiga, la marea baja del todo y el Templo queda a la vista.",
+        "Les dejé en el Diario dónde está el Templo. La reja del fondo no abre hasta el domingo: ese día bajamos todos.",
+        "Y esta noche vuelve a subir la marea. Ya saben: lejos del agua y juntitos.",
+    ]),
+    13: ("Sábado 26", "Preparación", [
+        "Mañana bajamos al Templo Ahogado. Adentro hay agua por todos lados, así que lleven la armadura de Marea o pociones de respiración.",
+        "Lleven también pociones de curación y de visión nocturna, manzanas doradas, tótems, escudo, arco, comida buena y bloques.",
+        "Adentro el Templo se parte en dos alas: van a tener que dividirse. Pónganse de acuerdo hoy en quién va a cada lado.",
+    ]),
+    14: ("Domingo 27", "El Templo Ahogado", [
+        "Llegó el día. La reja del Templo está abierta.",
+        "Al fondo los espera la Madre del Pantano. Traigan el Fragmento de Marea de regreso. ¡Suerte, monkeys!",
+    ]),
 }
 # Señales de las Minas (dificultad que crece cada día; la mecánica está en topos_semana1, senales/*)
 SENALES = {
@@ -1207,6 +1254,13 @@ SENALES = {
     4: "Los cofres de las ruinas tienen guardián. Y los zombis con pico ya cavan la piedra para alcanzarlos.",
     5: "En la Luna de Sangre nadie se cura solo, y la Luna marca a uno de ustedes.",
     6: "La tierra tiembla: cae grava y de las grietas salen esqueletos mineros.",
+    # Semana 2 (las de la semana 1 siguen activas; la mecánica está en topos_semana2, senales2/*)
+    8: "El agua está podrida: salen ahogados en ríos y pantanos, y algunos traen tridente.",
+    9: "Niebla del pantano: de noche, en el pantano, la niebla los ciega un rato y las brujas andan de a dos.",
+    10: "Noche de Marea: esta noche salen ahogados de cualquier agua y las brujas atacan de lejos. Nadie duerme.",
+    11: "Creepers cargados: de vez en cuando sale uno con rayos encima. ¡Corran!",
+    12: "El pantano jala: dentro del agua del pantano, los ahogados los arrastran para abajo. Y vuelve la Noche de Marea.",
+    13: "Temblores de agua: bajo tierra se abren charcos con burbujas que jalan.",
 }
 SENALES_CORTAS = {
     2: "Topos al picar menas; antorchas apagadas",
@@ -1214,6 +1268,12 @@ SENALES_CORTAS = {
     4: "Cofres con guardián; zombis que cavan",
     5: "Luna: nadie se cura solo; el Marcado",
     6: "Temblores: grava y esqueletos",
+    8: "Ahogados en ríos y pantanos, con tridente",
+    9: "Niebla del pantano; brujas de a dos",
+    10: "Noche de Marea (días 10 y 12)",
+    11: "Creepers cargados",
+    12: "El pantano jala hacia abajo",
+    13: "Charcos con burbujas bajo tierra",
 }
 for _d, (_fecha, _tema, _pars) in DIAS.items():
     dialog(f"dia{_d}", f"El Cartógrafo · {_fecha}", _pars)
@@ -1262,6 +1322,9 @@ for _d, (_fecha, _tema, _pars) in DIAS.items():
                  "scoreboard players set #luna_senal topos 0"]
     # Día 6: la Bocamina (X Z) va en el Diario; /function topos:dia/revelar_bocamina la dice en el chat si hace falta
     _cmd += ["function topos:npc/cartografo/ofertas", "function #topos:dia"]
+    # Semana (v0.10.1): del 8 en adelante Hard, sin keep_inventory y topos_semana2 activo; antes, la semana 1.
+    # Va al final: activar/desactivar un pack recarga los datapacks.
+    _cmd += ["function topos:admin/semana/aplicar2" if _d >= 8 else "function topos:admin/semana/aplicar1"]
     fn(C, f"admin/dia/{_d}", _cmd)
 
 fn(C, "admin/dia/0", [
@@ -1277,7 +1340,9 @@ fn(C, "admin/dia/0", [
     "tag @a remove topos_marcado",
     "scoreboard players set #luna_senal topos 0",
     "bossbar set topos:buzon visible false",
+    "function #topos:dia",
     msg("@s", "Día 0: todo apagado. Con /function topos:admin/dia/1 empieza la campaña.", "green"),
+    "function topos:admin/semana/aplicar1",
 ])
 
 # --- Diario del Cartógrafo (libro que se actualiza cada día) -------------------------
@@ -1327,19 +1392,56 @@ LIBROS = {
     7: ("Día 7 · Las Minas", [_pg(("Día 7\\n\\n", "dark_red", True),
                                  "¡Hoy bajamos!\\n\\nTodos juntos y nadie se separa.\\n\\n",
                                  ("Suerte, monkeys.", "dark_gray"))]),
-    8: ("Acto I completado", [_pg(("¡LO LOGRARON!\\n\\n", "dark_red", True),
-                                 "El Fragmento de Piedra es nuestro. ¡Qué equipo!\\n\\n", ("Lo que sigue: el Templo Ahogado.", "dark_gray"))]),
+    "acto1": ("Acto I completado", [_pg(("¡LO LOGRARON!\\n\\n", "dark_red", True),
+                                       "El Fragmento de Piedra es nuestro. ¡Qué equipo!\\n\\n", ("Lo que sigue: el Templo Ahogado.", "dark_gray"))]),
+    # Semana 2 (v0.10.1)
+    8: ("Día 8 · La Pescadora", [_pg(("¡LO LOGRARON!\\n\\n", "dark_red", True),
+                                    "El Fragmento de Piedra es nuestro. ¡Qué equipo!\\n\\n",
+                                    ("Acto II\\nLa corrupción se extiende", "dark_aqua", True)),
+                                _pg(("Día 8 · Pescadora\\n\\n", "dark_red", True), "Llegó al muelle del pantano.\\n\\n",
+                                    ("Pantano:\\n", "dark_aqua", True),
+                                    "X ", '{score:{name:"#templo_x",objective:"topos"},color:"gold"}',
+                                    "  Z ", '{score:{name:"#templo_z",objective:"topos"},color:"gold"}',
+                                    "\\n\\n• Monstruos más fuertes.\\n• Si mueren, se les cae todo.")]),
+    9: ("Día 9 · Perlas Abisales", [_pg(("Día 9 · Perlas\\n\\n", "dark_red", True),
+                                       "• Guardianes y Ahogados de la Marea sueltan ", ("Perlas Abisales", "dark_aqua"), ".\\n\\n",
+                                       ("Monumento:\\n", "dark_aqua", True),
+                                       "X ", '{score:{name:"#monumento_x",objective:"topos"},color:"gold"}',
+                                       "  Z ", '{score:{name:"#monumento_z",objective:"topos"},color:"gold"}'),
+                                   _pg(("Chisme del día\\n\\n", "dark_red", True), "El ", ("Casino", "gold"),
+                                       " ya paga Perlas.\\n\\n", ("No se gasten todo.", "dark_gray"))]),
+    10: ("Día 10 · Primer foco", [_pg(("Día 10 · Raíces\\n\\n", "dark_red", True),
+                                     "El ", ("Foco de Raíces", "dark_green"), " tapa el Templo.\\n\\n"
+                                     "• Límpienlo: la marea baja un tercio.\\n• Sigan el rastro verde.\\n\\n",
+                                     ("Esta noche sube la marea.", "dark_gray"))]),
+    11: ("Día 11 · Marea", [_pg(("Día 11 · Marea\\n\\n", "dark_red", True),
+                               "¡Ya hay armadura de ", ("Marea", "dark_aqua"), "!\\n\\nPrecio: Perlas\\n+ la pieza de Cobre Cargado.\\n\\n",
+                               ("Set completo: respirar bajo el agua, delfín y +4 corazones.", "dark_gray")),
+                           _pg(("Foco de Lodo\\n\\n", "dark_red", True), "Segundo foco.\\nEl piso de lodo los frena.")]),
+    12: ("Día 12 · Noche de Marea", [_pg(("Día 12 · Huesos\\n\\n", "dark_red", True),
+                                        "El ", ("Foco de Huesos", "white"), " lo cuida el Pescador Hueco.\\n\\n",
+                                        ("Templo:\\n", "dark_aqua", True),
+                                        "X ", '{score:{name:"#templo_x",objective:"topos"},color:"gold"}',
+                                        "  Z ", '{score:{name:"#templo_z",objective:"topos"},color:"gold"}',
+                                        "\\n\\n", ("La reja abre el domingo.", "dark_gray"))]),
+    13: ("Día 13 · Preparación", [_pg(("Día 13 · A prepararse\\n\\n", "dark_red", True),
+                                     "• Armadura de Marea o pociones de respiración\\n• Curación y visión nocturna\\n"
+                                     "• Manzanas doradas y tótems\\n• Escudo, arco, comida y bloques"),
+                                 _pg(("Ojo\\n\\n", "dark_red", True), "El Templo se parte en dos alas.\\n\\n",
+                                     ("Decidan hoy quién va a cada lado.", "dark_gray"))]),
+    14: ("Día 14 · El Templo Ahogado", [_pg(("Día 14\\n\\n", "dark_red", True),
+                                           "¡La reja está abierta!\\n\\nAl fondo, la ", ("Madre del Pantano", "dark_green"), ".\\n\\n",
+                                           ("Suerte, monkeys.", "dark_gray"))]),
 }
-# Señales de las Minas en el Diario (v0.9.13): la nueva del día completa, y las anteriores que siguen activas
-for _k in range(2, 8):
+# Señales en el Diario (v0.9.13; semana 2 en v0.10.1): la nueva del día completa, y las anteriores que siguen activas
+for _k in range(2, 15):
     _pags = []
     if _k in SENALES:
         _pags.append(_pg(("⚠ Señal nueva\\n\\n", "dark_red", True), SENALES[_k], ("\\n\\nEn el Campamento están a salvo.", "dark_gray")))
-    _ant = [SENALES_CORTAS[_j] for _j in range(2, min(_k, 7)) if _j in SENALES_CORTAS]
-    if _k == 7:
-        _ant = list(SENALES_CORTAS.values())
+    _ant = [SENALES_CORTAS[_j] for _j in range(2, _k) if _j in SENALES_CORTAS]
+    _todas = _k in (7, 14)
     for _i in range(0, len(_ant), 3):  # 3 por página para que no se corte
-        _pags.append(_pg(("Siguen activas\\n\\n" if _k < 7 else "Señales activas\\n\\n", "dark_red", True),
+        _pags.append(_pg(("Señales activas\\n\\n" if _todas else "Siguen activas\\n\\n", "dark_red", True),
                          "\\n\\n".join("• " + t for t in _ant[_i:_i + 3])))
     LIBROS[_k] = (LIBROS[_k][0], LIBROS[_k][1] + _pags)
 LORE = {
@@ -1349,19 +1451,25 @@ LORE = {
     5: "Los viejitos del valle cuentan que cuando la Grieta despierta, la luna se pone roja. Hoy salimos de dudas.",
     6: "¡Encontré la entrada a las Minas Olvidadas! Nadie que bajó volvió igual... pero nosotros somos más. Mañana bajamos.",
     7: "Algo nos espera al fondo de las minas. Nadie baja solo, ¿va?",
+    8: "El Capataz no era el único despierto. Al caer, el agua del pantano se puso verde y la Pescadora vio luces bajo la marea.",
+    9: "Las Perlas Abisales guardan el frío del fondo del mar. La Pescadora dice que con ellas el agua deja de ser enemiga.",
+    10: "Los focos son raíces de la Grieta que salieron a respirar. Cada uno tapa el Templo con su marea.",
+    11: "La Pescadora me contó de la Madre del Pantano: una bruja que se quedó abajo cuando el Templo se hundió. Nunca salió.",
+    12: "Con el último foco limpio, el agua va a bajar del todo. Lo que hay adentro lleva siglos esperando.",
+    13: "Mañana es el Templo. Si se separan, que sea en parejas. Y vuelvan todos.",
 }
 _LIBRO_SNBT = {}
 for _k, (_tit, _pags) in LIBROS.items():
     _lore = [_pg((LORE[_k], "dark_gray"))] if _k in LORE else []
     _todas = _lore + _pags
     _LIBRO_SNBT[_k] = ('{id:"minecraft:written_book",count:1,components:{"minecraft:written_book_content":{'
-                       + (f'title:"Diario · Día {_k}"' if 1 <= _k <= 7 else 'title:"Diario del Cartógrafo"')
+                       + (f'title:"Diario · Día {_k}"' if isinstance(_k, int) and _k >= 1 else 'title:"Diario del Cartógrafo"')
                        + ',author:"El Cartógrafo",pages:[' + ",".join(_todas) + ']},'
                        '"minecraft:custom_data":{topos:"diario"},"minecraft:enchantment_glint_override":true,'
                        '"minecraft:lore":[{text:"Cada día hay uno nuevo en el cofre de la Torre del Cartógrafo",color:"gray",italic:false}]}}')
     fn(C, f"npc/cartografo/libro/{_k}", [
         "give @s minecraft:written_book[minecraft:written_book_content={"
-        + (f'title:"Diario · Día {_k}"' if 1 <= _k <= 7 else 'title:"Diario del Cartógrafo"')
+        + (f'title:"Diario · Día {_k}"' if isinstance(_k, int) and _k >= 1 else 'title:"Diario del Cartógrafo"')
         + ',author:"El Cartógrafo",pages:[' + ",".join(_todas) + "]},"
         'minecraft:custom_data={topos:"diario"},minecraft:enchantment_glint_override=true,'
         'minecraft:lore=[{text:"Cada día hay uno nuevo en el cofre de la Torre del Cartógrafo",color:"gray",italic:false}]]',
@@ -1369,8 +1477,9 @@ for _k, (_tit, _pags) in LIBROS.items():
 fn(C, "npc/cartografo/dar_libro", [
     "# Reemplaza el Diario del jugador por el del día actual",
     'clear @s *[minecraft:custom_data~{topos:"diario"}]',
-    "execute if score #capataz_vencido topos matches 1 run return run function topos:npc/cartografo/libro/8",
-] + [f"execute if score #dia topos matches {_d} run return run function topos:npc/cartografo/libro/{_d}" for _d in range(7, 0, -1)] + [
+    "# El día manda (v0.10.1). Solo el día 7, si ya cayó el Capataz, toca el de \"Acto I completado\".",
+    "execute if score #dia topos matches 7 if score #capataz_vencido topos matches 1 run return run function topos:npc/cartografo/libro/acto1",
+] + [f"execute if score #dia topos matches {_d} run return run function topos:npc/cartografo/libro/{_d}" for _d in range(14, 0, -1)] + [
     "function topos:npc/cartografo/libro/0",
 ])
 # El Cartógrafo no comercia (v0.9.12): el Diario se recoge en el cofre de la torre (v0.9.13). Esto limpia ofertas viejas.

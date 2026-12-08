@@ -35,6 +35,35 @@ def test_pack_semana2_existe():
     assert "function #topos:dia" in fun("topos_core", "admin/dia/3")
 
 
+# --- Task 2 -----------------------------------------------------------------
+def test_dias_8_a_14_existen():
+    for d in range(8, 15):
+        t = fun("topos_core", f"admin/dia/{d}")
+        assert f"scoreboard players set #dia topos {d}" in t
+
+
+def test_dia_8_aplica_semana2_y_7_la_quita():
+    assert "function topos:admin/semana/aplicar2" in fun("topos_core", "admin/dia/8")
+    t7 = fun("topos_core", "admin/dia/7")
+    assert "function topos:admin/semana/aplicar1" in t7
+    a1 = fun("topos_core", "admin/semana/aplicar1")
+    assert "difficulty normal" in a1 and "keep_inventory true" in a1
+    assert 'datapack disable "file/topos_semana2.zip"' in a1
+    a2 = fun("topos_core", "admin/semana/aplicar2")
+    assert "difficulty hard" in a2 and "keep_inventory false" in a2
+    assert a2.strip().endswith('datapack enable "file/topos_semana2.zip"')  # el enable recarga: va último
+
+
+def test_diario_hasta_dia_14():
+    t = fun("topos_core", "npc/cartografo/dar_libro")
+    for d in range(1, 15):
+        assert f"matches {d} run return run function topos:npc/cartografo/libro/{d}" in t
+    # el día manda; el Capataz solo cambia el libro del día 7 (ruling de la Task 2)
+    assert all("matches 7" in l for l in t.splitlines() if "capataz_vencido" in l)
+    for d in range(8, 15):
+        assert f'Diario · Día {d}' in fun("topos_core", f"npc/cartografo/libro/{d}")
+
+
 def main():
     filtro = sys.argv[1] if len(sys.argv) > 1 else ""
     pruebas = [(n, f) for n, f in sorted(globals().items()) if n.startswith("test_") and filtro in n]
