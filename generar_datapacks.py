@@ -16,7 +16,7 @@ import sys
 import zipfile
 
 FORMATO = 121
-VERSION = "0.10.1"
+VERSION = "0.10.2"
 
 PACKS = {}
 
@@ -84,6 +84,17 @@ item("nucleo", "minecraft:structure_block", {
                            ("El Calderero lo cambia por armadura.", "gray"),
                            ("Material de TOPOS", "dark_aqua")),
     "minecraft:custom_data": '{topos:"nucleo"}',
+    "minecraft:enchantment_glint_override": "true",
+    "minecraft:rarity": '"rare"',
+})
+# Semana 2 (v0.10.2): base que no se puede fabricar ni colocar en survival, como el Engranaje
+item("perla_abisal", "minecraft:structure_void", {
+    "minecraft:item_model": '"minecraft:heart_of_the_sea"',
+    "minecraft:item_name": txt("Perla Abisal", "#3FB8AF"),
+    "minecraft:lore": lore(("La sueltan los guardianes del mar", "gray"),
+                           ("y los Ahogados de la Marea.", "gray"),
+                           ("Material de TOPOS", "dark_aqua")),
+    "minecraft:custom_data": '{topos:"perla_abisal"}',
     "minecraft:enchantment_glint_override": "true",
     "minecraft:rarity": '"rare"',
 })
@@ -346,6 +357,13 @@ fn(C, "admin/ancla/nicho", [
 fn(C, "admin/ancla/quitar_trampa", [
     "kill @e[type=minecraft:marker,tag=topos_trampa,sort=nearest,limit=1,distance=..5]",
     msg("@s", "Quité la trampa más cercana (a 5 bloques o menos).", "green"),
+])
+fn(C, "admin/monumento/aqui", [
+    "# Semana 2: /locate no se puede leer desde una función. Párate en el monumento y corre esto: el Diario 9 lo muestra.",
+    "execute store result score #monumento_x topos run data get entity @s Pos[0]",
+    "execute store result score #monumento_z topos run data get entity @s Pos[2]",
+    'tellraw @s [{text:"[TOPOS] ",color:"gold"},{text:"Monumento guardado para el Diario: X ",color:"green"},'
+    '{score:{name:"#monumento_x",objective:"topos"},color:"aqua"},{text:" Z ",color:"green"},{score:{name:"#monumento_z",objective:"topos"},color:"aqua"}]',
 ])
 fn(C, "admin/ancla/mostrar", [
     "execute at @e[type=minecraft:marker,tag=topos_ancla] run particle minecraft:end_rod ~ ~0.5 ~ 0.1 1 0.1 0 30 force @s",
@@ -2302,8 +2320,10 @@ def libro(ench, lvl, w):
 
 
 def custom(key, w, color, nombre):
-    base = {"engranaje": "minecraft:jigsaw", "nucleo": "minecraft:structure_block"}[key]
-    modelo = {"engranaje": "minecraft:copper_nugget", "nucleo": "minecraft:echo_shard"}[key]
+    base = {"engranaje": "minecraft:jigsaw", "nucleo": "minecraft:structure_block",
+            "perla_abisal": "minecraft:structure_void"}[key]
+    modelo = {"engranaje": "minecraft:copper_nugget", "nucleo": "minecraft:echo_shard",
+              "perla_abisal": "minecraft:heart_of_the_sea"}[key]
     return {"type": "minecraft:item", "name": base, "weight": w, "modifier": {
         "type": "minecraft:set_components", "components": {
             "minecraft:item_name": {"text": nombre, "color": color},
@@ -3059,6 +3079,65 @@ S2_LOAD = ["scoreboard objectives add topos dummy"]
 S2_SEGUNDO = []
 S2_DIA = ["# Reacciona a admin/dia/N (acumulativo): deja el mundo como corresponde a #dia"]
 fn(S2, "semana2/diagnostico", [f'tellraw @s {{text:"  topos_semana2 v{VERSION}",color:"dark_aqua"}}'])
+
+# --- Modificadores de la semana 2 (v0.10.2): +25 % vida y +15 % daño a los monstruos nuevos ---
+js(S2, "data/topos/tags/entity_type/hostiles_s2.json", {"values": [f"minecraft:{m}" for m in (
+    "zombie", "husk", "drowned", "zombie_villager", "skeleton", "stray", "bogged", "spider", "cave_spider",
+    "creeper", "witch", "slime", "silverfish", "phantom", "pillager", "vindicator", "evoker", "ravager")]})
+js(S2, "data/topos/predicate/s2/azar10.json", {"condition": "minecraft:random_chance", "chance": 0.1})
+S2_SEGUNDO += [
+    "# Monstruos nuevos cerca de algún jugador (los jefes de TOPOS no se tocan)",
+    "execute as @a at @s as @e[type=#topos:hostiles_s2,tag=!topos_s2,tag=!topos_jefe,distance=..48] run function topos:semana2/modificar",
+]
+fn(S2, "semana2/modificar", [
+    "tag @s add topos_s2",
+    "attribute @s minecraft:max_health modifier add topos:s2_vida 0.25 add_multiplied_base",
+    "attribute @s minecraft:attack_damage modifier add topos:s2_dano 0.15 add_multiplied_base",
+    "execute store result entity @s Health float 1 run attribute @s minecraft:max_health get",
+    "execute if entity @s[type=minecraft:drowned] if predicate topos:s2/azar10 run function topos:semana2/ahogado_elite",
+])
+fn(S2, "semana2/ahogado_elite", [
+    "# Ahogado de la Marea: suelta siempre una Perla Abisal",
+    f'data merge entity @s {{CustomName:{txt("Ahogado de la Marea", "#3FB8AF")},CustomNameVisible:0b,PersistenceRequired:1b,'
+    'DeathLootTable:"topos:entidades/ahogado_elite"}',
+    "item replace entity @s weapon.mainhand with minecraft:trident",
+    "item replace entity @s armor.head with minecraft:prismarine_bricks",
+    "data modify entity @s drop_chances.mainhand set value 0.0f",
+    "data modify entity @s drop_chances.head set value 0.0f",
+    "attribute @s minecraft:max_health modifier add topos:s2_elite 0.5 add_multiplied_base",
+    "execute store result entity @s Health float 1 run attribute @s minecraft:max_health get",
+    "tag @s add topos_ahogado_elite",
+])
+_PERLA = custom("perla_abisal", 1, "#3FB8AF", "Perla Abisal")
+js(S2, "data/topos/loot_table/entidades/ahogado_elite.json", {
+    "type": "minecraft:entity",
+    "pools": [
+        {"rolls": 1, "entries": [{"type": "minecraft:loot_table", "value": "minecraft:entities/drowned"}]},
+        {"rolls": 1, "entries": [_PERLA], "conditions": [{"condition": "minecraft:killed_by_player"}]},
+    ],
+})
+# Guardianes: el botín vanilla (aproximado a 26.3) + una Perla al 5 % si los mata un jugador
+js(S2, "data/minecraft/loot_table/entities/guardian.json", {
+    "type": "minecraft:entity",
+    "random_sequence": "minecraft:entities/guardian",
+    "pools": [
+        {"rolls": 1, "bonus_rolls": 0, "entries": [{"type": "minecraft:item", "name": "minecraft:prismarine_shard", "functions": [
+            {"function": "minecraft:set_count", "count": {"type": "minecraft:uniform", "min": 0, "max": 2}},
+            {"function": "minecraft:enchanted_count_increase", "enchantment": "minecraft:looting",
+             "count": {"type": "minecraft:uniform", "min": 0, "max": 1}}]}]},
+        {"rolls": 1, "bonus_rolls": 0, "entries": [
+            {"type": "minecraft:item", "name": "minecraft:cod", "weight": 2, "functions": [
+                {"function": "minecraft:furnace_smelt", "conditions": [{"condition": "minecraft:entity_properties",
+                 "entity": "this", "predicate": {"flags": {"is_on_fire": True}}}]}]},
+            {"type": "minecraft:item", "name": "minecraft:prismarine_crystals", "weight": 2, "functions": [
+                {"function": "minecraft:enchanted_count_increase", "enchantment": "minecraft:looting",
+                 "count": {"type": "minecraft:uniform", "min": 0, "max": 1}}]},
+            {"type": "minecraft:empty", "weight": 1}]},
+        {"rolls": 1, "bonus_rolls": 0, "entries": [_PERLA], "conditions": [
+            {"condition": "minecraft:killed_by_player"},
+            {"condition": "minecraft:random_chance", "chance": 0.05}]},
+    ],
+})
 
 # (aquí van las secciones de la semana 2; al final, _cerrar_semana2() escribe load/segundo/al_cambiar_dia)
 

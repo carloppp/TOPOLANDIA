@@ -64,6 +64,25 @@ def test_diario_hasta_dia_14():
         assert f'Diario · Día {d}' in fun("topos_core", f"npc/cartografo/libro/{d}")
 
 
+# --- Task 3 -----------------------------------------------------------------
+def test_modificadores_s2():
+    t = fun("topos_semana2", "semana2/modificar")
+    assert 'max_health modifier add topos:s2_vida 0.25 add_multiplied_base' in t
+    assert 'attack_damage modifier add topos:s2_dano 0.15 add_multiplied_base' in t
+    assert "tag @s add topos_s2" in t
+    seg = fun("topos_semana2", "semana2/segundo")
+    assert "@e[type=#topos:hostiles_s2,tag=!topos_s2" in seg
+
+
+def test_perlas():
+    g = archivo("topos_semana2", "data/minecraft/loot_table/entities/guardian.json")
+    assert "perla_abisal" in g and "0.05" in g and "killed_by_player" in g
+    e = archivo("topos_semana2", "data/topos/loot_table/entidades/ahogado_elite.json")
+    assert "perla_abisal" in e
+    assert "#monumento_x" in fun("topos_core", "admin/monumento/aqui")
+    assert "perla_abisal" in G.ITEMS
+
+
 def main():
     filtro = sys.argv[1] if len(sys.argv) > 1 else ""
     pruebas = [(n, f) for n, f in sorted(globals().items()) if n.startswith("test_") and filtro in n]
