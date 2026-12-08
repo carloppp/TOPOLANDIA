@@ -16,7 +16,7 @@ import sys
 import zipfile
 
 FORMATO = 121
-VERSION = "0.9.4"
+VERSION = "0.9.5"
 
 PACKS = {}
 
@@ -2180,19 +2180,21 @@ for _x in range(-64, 65):
             continue
         _min_cost.append((_x, _z, 0, min(_w, 999), 1 if _camino else 0))
 _N_MIN_COST = terreno_costura("minas", ORIGEN, _min_cost, "minecraft:spruce", "topos:minas/construir/p000", pack=S)
-# Relleno previo: todo el aire bajo tierra de la caja vuelve a ser roca, así no quedan
+# Relleno previo: todo el aire, agua y lava bajo tierra de la caja vuelve a ser roca (v0.9.5: también acuíferos), así no quedan
 # huecos de construcciones anteriores (la obra nueva vuelve a excavar lo que corresponde).
 _rell = []
 for _y in range(-104, -19, 32):
     for _x in range(-80, 81, 32):
         for _z in range(-78, 75, 32):
             _y2, _x2, _z2 = min(_y + 31, -20), min(_x + 31, 80), min(_z + 31, 74)
-            _rell.append(f"fill ~{_x} ~{_y} ~{_z} ~{_x2} ~{_y2} ~{_z2} minecraft:deepslate replace #minecraft:air")
+            for _q in ("#minecraft:air", "minecraft:water", "minecraft:lava"):
+                _rell.append(f"fill ~{_x} ~{_y} ~{_z} ~{_x2} ~{_y2} ~{_z2} minecraft:deepslate replace {_q}")
 # Bajo la montaña (y un poco más) hasta -4; afuera no, para no rellenar con pizarra los valles reales
 for _x in range(-56, 57, 16):
     for _z in range(-52, 53, 16):
         if math.hypot(_x + 8, (_z + 8) * 1.1) <= 56:
-            _rell.append(f"fill ~{_x} ~-19 ~{_z} ~{_x + 15} ~-4 ~{_z + 15} minecraft:stone replace #minecraft:air")
+            for _q in ("#minecraft:air", "minecraft:water", "minecraft:lava"):
+                _rell.append(f"fill ~{_x} ~-19 ~{_z} ~{_x + 15} ~-4 ~{_z + 15} minecraft:stone replace {_q}")
 _RPASO = 8
 _rpasos = [_rell[i:i + _RPASO] for i in range(0, len(_rell), _RPASO)]
 for _i, _cmds in enumerate(_rpasos):
