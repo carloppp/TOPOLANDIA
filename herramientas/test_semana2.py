@@ -171,6 +171,31 @@ def test_marea_viva_se_apaga_antes_del_9():
         fun("topos_semana2", "semana2/al_cambiar_dia")
 
 
+def test_escultor_tubo_ancho():
+    import escultor as E
+    r = E.Rejilla(-20, 20, -10, 10, -20, 20, semilla=1)
+    r.tubo([(-15, 0, 0), (15, 0, 0)], ancho=7, alto=7, estilo="templo")
+    aire = r.W[r.OX, r.OY + 1, :] == r.AIRE
+    assert aire.sum() >= 7
+
+
+def test_escultor_cascara_y_pasos():
+    import escultor as E
+    r = E.Rejilla(-20, 20, -15, 5, -20, 20, semilla=2)
+    r.caverna(0, -10, 0, 8, 8, 6, estilo="prismarina")
+    r.cascara()
+    pasos = r.pasos()
+    assert pasos and all(len(p) <= 600 for p in pasos)
+    todo = "\n".join(c for p in pasos for c in p)
+    assert "minecraft:barrier" in todo and "minecraft:air" in todo and "prismarine" in todo
+
+
+def test_obra_generica():
+    t = fun("topos_semana2", "admin/construir/foco_raices")
+    assert "forceload add" in t
+    assert "schedule function topos:foco_raices/construir/" in fun("topos_semana2", "foco_raices/construir/medir")
+
+
 def main():
     filtro = sys.argv[1] if len(sys.argv) > 1 else ""
     pruebas = [(n, f) for n, f in sorted(globals().items()) if n.startswith("test_") and filtro in n]

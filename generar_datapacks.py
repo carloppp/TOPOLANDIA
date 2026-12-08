@@ -3563,6 +3563,131 @@ fn(S2, "admin/marea_viva/abrir", [
 ])
 fn(S2, "admin/marea_viva/cerrar", ["function topos:marea_viva/cerrar"])
 
+# --- Obras genéricas (v0.10.7): misma cadena que las Minas, parametrizada ---------------------------------
+import escultor as E  # noqa: E402
+
+S2_LOAD += ["scoreboard players set #obra topos 0"]
+OBRAS = []   # nombres, para admin/construir/cancelar_obras
+
+
+def _costura_eliptica(caja, margen=10):
+    """Columnas (x, z, he, w, c): dentro de la elipse inscrita en la caja se aplana a 0; en el anillo de `margen`
+    bloques se funde con el terreno real (w sube de 0 a 1000). Así la obra no queda en una caja cuadrada."""
+    x1, _, z1, x2, _, z2 = caja
+    cx, cz = (x1 + x2) / 2, (z1 + z2) / 2
+    ax, az = max((x2 - x1) / 2, 1), max((z2 - z1) / 2, 1)
+    out = []
+    for x in range(int(x1 - margen), int(x2 + margen) + 1):
+        for z in range(int(z1 - margen), int(z2 + margen) + 1):
+            rm = math.hypot((x - cx) / ax, (z - cz) / az)
+            d = (rm - 1) * min(ax, az)          # bloques fuera de la elipse (aprox.)
+            if d >= margen:
+                continue
+            t = max(0.0, d / margen)
+            w = int(round(t * t * (3 - 2 * t) * 1000))
+            out.append((x, z, 0, min(w, 999), 0))
+    return out
+
+
+def obra(nombre, pasos, caja, ancla_tag, pack, al_terminar, costura=None, arbol="minecraft:oak", titulo=None):
+    """Genera admin/construir/<nombre> y la cadena <nombre>/construir/*: medir suelo → relleno → costura → pNNN → fin.
+    Construye en el ancla `ancla_tag` si existe; si no, la crea en los pies del admin. `caja` = (x1, y1, z1, x2, y2, z2)
+    relativa al ancla. `costura`: columnas (x, z, he, w, c) o None para la elipse por defecto; False = sin costura."""
+    titulo = titulo or nombre
+    OBRAS.append(nombre)
+    org = f"@e[type=minecraft:marker,tag={ancla_tag},limit=1]"
+    en = f"execute at {org} run "
+    x1, y1, z1, x2, y2, z2 = caja
+    ymin, ymax = -64 - y1, 319 - y2
+    m = 12                                   # margen del anillo de medición y la costura
+    fx1, fz1, fx2, fz2 = x1 - m - 2, z1 - m - 2, x2 + m + 2, z2 + m + 2
+    fl = f"~{fx1} ~ ~{fz1} ~{fx2} ~ ~{fz2}"
+    base = f"{nombre}/construir"
+    # Muestras de suelo en un anillo alrededor de la caja (fuera de la obra: al reconstruir no se mide a sí misma)
+    cx, cz = (x1 + x2) // 2, (z1 + z2) // 2
+    r_in = max(x2 - x1, z2 - z1) // 2 + 2
+    muestras = [(cx + x, cz + z) for (x, z) in terreno_muestras(r_in, r_in + m - 2, 5)]
+    fn(pack, f"admin/construir/{nombre}", [
+        f"# Construye {titulo} en su ancla ({ancla_tag}); si no hay, en tus pies.",
+        "execute if score #obra topos matches 1 run return run " + msg("@s", "Ya hay una obra en curso. Espera a que termine.", "red"),
+        f"execute unless entity {org} align xyz run summon minecraft:marker ~0.5 ~ ~0.5 {{Tags:[\"topos_ancla_s2\",\"{ancla_tag}\"]}}",
+        f"execute store result score #y topos run data get entity {org} Pos[1]",
+        f"execute unless score #y topos matches {ymin}..{ymax} run return run "
+        f'tellraw @s [{PREFIX},{{text:"{titulo}: el ancla debe estar entre Y={ymin} e Y={ymax}.",color:"red"}}]',
+        f"kill @e[type=minecraft:marker,tag=topos_obra_{nombre}]",
+        en + f"forceload add {fl}",
+        "scoreboard players set #obra topos 1",
+        f"scoreboard players set #{nombre}_lista topos 0",
+        f'tellraw @a[gamemode=creative] [{PREFIX},{{text:"Construyendo {titulo} ({len(pasos)} pasos). No te muevas lejos.",color:"gold"}}]',
+        f"schedule function topos:{base}/medir 40t replace",
+    ])
+    # Relleno: aire, agua y lava bajo tierra de la caja vuelven a ser roca (no quedan cuevas que se filtren)
+    rell = []
+    for y in range(y1, min(y2, -4) + 1, 32):
+        for x in range(x1, x2 + 1, 32):
+            for z in range(z1, z2 + 1, 32):
+                ya, xa, za = min(y + 31, -4), min(x + 31, x2), min(z + 31, z2)
+                for q in ("#minecraft:air", "minecraft:water", "minecraft:lava"):
+                    rell.append(f"fill ~{x} ~{y} ~{z} ~{xa} ~{ya} ~{za} minecraft:stone replace {q}")
+    rpasos = [rell[i:i + 8] for i in range(0, len(rell), 8)]
+    cols = _costura_eliptica(caja) if costura is None else (costura or [])
+    p0 = f"topos:{base}/p000" if pasos else f"topos:{base}/fin"
+    tras_relleno = f"topos:{nombre}/costura/c000" if cols else p0
+    n_cost = terreno_costura(nombre, org, cols, arbol, p0, pack=pack) if cols else 0
+    primero = f"topos:{base}/r000" if rpasos else tras_relleno
+    fn(pack, f"{base}/medir", [
+        f"execute unless entity {org} run return run scoreboard players set #obra topos 0",
+    ] + terreno_medir_cmds(org, muestras) + [
+        f"execute unless score #oy topos matches {ymin}..{ymax} run "
+        f'tellraw @a[gamemode=creative] [{PREFIX},{{text:"{titulo}: el suelo aquí está fuera de Y={ymin}..{ymax}. Obra cancelada.",color:"red"}}]',
+        f"execute unless score #oy topos matches {ymin}..{ymax} run " + en + f"forceload remove {fl}",
+        f"execute unless score #oy topos matches {ymin}..{ymax} run return run scoreboard players set #obra topos 0",
+        f"execute as {org} store result entity @s Pos[1] double 1 run scoreboard players get #oy topos",
+        f'tellraw @a[gamemode=creative] [{PREFIX},{{text:"Suelo de {titulo}: Y=",color:"gold"}},{{score:{{name:"#oy",objective:"topos"}},color:"aqua"}}]',
+        "# Quien esté bajo tierra en la obra sube al ancla (el relleno lo enterraría)",
+        f"execute at {org} positioned ~{x1} ~{y1} ~{z1} run tp @a[dx={x2 - x1},dy={-1 - y1},dz={z2 - z1}] {org}",
+        f"schedule function {primero} 5t replace",
+    ])
+    for i, cmds in enumerate(rpasos):
+        sig = f"topos:{base}/r{i + 1:03d}" if i + 1 < len(rpasos) else tras_relleno
+        fn(pack, f"{base}/r{i:03d}", ["execute unless score #obra topos matches 1 run return 0"]
+           + [en + c for c in cmds] + [f"schedule function {sig} 3t replace"])
+    esquinas = [(x1, z1), (x2, z2), (x1, z2), (x2, z1)]
+    for i, paso in enumerate(pasos):
+        sig = f"topos:{base}/p{i + 1:03d}" if i + 1 < len(pasos) else f"topos:{base}/fin"
+        fn(pack, f"{base}/p{i:03d}", [
+            f"execute unless entity {org} run return run scoreboard players set #obra topos 0",
+            "execute unless score #obra topos matches 1 run return 0",
+        ] + [f"execute at {org} unless loaded ~{x} ~ ~{z} run return run schedule function topos:{base}/p{i:03d} 10t replace"
+             for (x, z) in esquinas] + [
+            en + f"function topos:{base}/c{i:03d}",
+            f'title @a[gamemode=creative] actionbar {{text:"Construyendo {titulo}: paso {i + 1}/{len(pasos)}",color:"gold"}}',
+            f"schedule function {sig} 3t replace",
+        ])
+        fn(pack, f"{base}/c{i:03d}", paso)
+    fn(pack, f"{base}/fin", [
+        f"execute at {org} positioned ~{x1} ~{y1} ~{z1} run kill @e[type=minecraft:item,dx={x2 - x1},dy={y2 - y1},dz={z2 - z1}]",
+        f"execute at {org} positioned ~{x1} ~{y1} ~{z1} run kill @e[type=minecraft:falling_block,dx={x2 - x1},dy={y2 - y1},dz={z2 - z1}]",
+        en + f"forceload remove {fl}",
+        "scoreboard players set #obra topos 0",
+        f"scoreboard players set #{nombre}_lista topos 1",
+    ] + list(al_terminar) + [
+        f'tellraw @a[gamemode=creative] [{PREFIX},{{text:"{titulo} está lista.",color:"green"}}]',
+        "execute as @a[gamemode=creative] at @s run playsound minecraft:block.anvil.use master @s ~ ~ ~ 1 0.8",
+    ])
+    fn(pack, f"admin/construir/cancelar_{nombre}", [
+        f"schedule clear topos:{base}/medir",
+        f"schedule clear topos:{base}/fin",
+    ] + [f"schedule clear topos:{base}/r{i:03d}" for i in range(len(rpasos))]
+      + [f"schedule clear topos:{nombre}/costura/c{i:03d}" for i in range(n_cost)]
+      + [f"schedule clear topos:{base}/p{i:03d}" for i in range(len(pasos))] + [
+        en + f"forceload remove {fl}",
+        "scoreboard players set #obra topos 0",
+        msg("@s", f"Obra de {titulo} cancelada (lo ya puesto se queda).", "red"),
+    ])
+    fn(pack, f"admin/construir/ir_{nombre}", [f"tp @s {org}"])
+
+
 # (aquí van las secciones de la semana 2; al final, _cerrar_semana2() escribe load/segundo/al_cambiar_dia)
 
 
