@@ -51,6 +51,25 @@ NIVELES_PROFUNDOS = {
     "huesos": (58, -102, 58, 30, 25, 26),
     "camara": (-42, -114, 58, 34, 29, 31),
 }
+# Mecánica de los niveles: al romper el núcleo de un nivel se abre su sello de bajada (barreras en el túnel
+# hacia el siguiente) y la reaparición del grupo pasa a la entrada del nivel siguiente.
+SELLOS_NIVEL = {
+    "raices": (0, -98, 122, 1, -74, 146),        # túnel Raíces -> Lodo, a medio camino (corta en x)
+    "lodo": (46, -108, 89, 70, -84, 89),         # túnel Lodo -> Huesos (corta en z)
+    "huesos": (5, -124, 44, 6, -88, 72),         # túnel Huesos -> Cámara (corta en x)
+}
+NUCLEOS = {
+    "raices": ((-58, -77, 150), "minecraft:verdant_froglight"),
+    "lodo": ((58, -86, 120), "minecraft:ochre_froglight"),
+    "huesos": ((58, -101, 53), "minecraft:pearlescent_froglight"),
+}
+# Reaparición (pies del jugador) que se fija al pasar cada puerta: al vencer al Guardián y al limpiar cada nivel.
+REAPARICION = {
+    "guardian": (-48, -80, 150),
+    "raices": (34, -91, 120),
+    "lodo": (57, -102, 76),
+    "huesos": (-16, -114, 58),
+}
 
 _r = None
 
@@ -407,6 +426,39 @@ def _sellar_entrada(r):
                     r.put(x, y, z, "minecraft:barrier")
 
 
+def _sellar_niveles(r):
+    for nivel, (x1, y1, z1, x2, y2, z2) in SELLOS_NIVEL.items():
+        for x in range(x1, x2 + 1):
+            for y in range(y1, y2 + 1):
+                for z in range(z1, z2 + 1):
+                    if r.get(x, y, z) in ("minecraft:air", "minecraft:water"):
+                        r.put(x, y, z, "minecraft:barrier")
+    for (x, y, z), bloque in NUCLEOS.values():
+        r.put(x, y, z, bloque)
+
+
+def puntos_olas(nivel, n=8):
+    """Puntos (dx, dy, dz) relativos al núcleo del nivel donde aparecen las oleadas: aire con piso, a 10-16 bloques."""
+    import math as _m
+    r = rejilla()
+    (nx, ny, nz), _ = NUCLEOS[nivel]
+    piso = NIVELES_PROFUNDOS[nivel][1]
+    out = []
+    for k in range(n):
+        a = 2 * _m.pi * k / n
+        for rad in (12, 14, 10, 16):
+            x, z = nx + round(rad * _m.cos(a)), nz + round(rad * _m.sin(a))
+            hecho = False
+            for y in range(piso - 2, piso + 8):
+                if r.es_aire(x, y, z) and r.es_aire(x, y + 1, z) and not r.es_aire(x, y - 1, z)                         and r.get(x, y - 1, z) != "minecraft:water":
+                    out.append((x - nx, y - ny, z - nz))
+                    hecho = True
+                    break
+            if hecho:
+                break
+    return out
+
+
 def construir():
     """Arma la rejilla del Templo (Subida 1) y la deja en el módulo (`templo._r`)."""
     global _r
@@ -420,6 +472,7 @@ def construir():
     _galeria_y_alas(r)
     _cripta(r)
     _decorar_niveles_profundos(r)
+    _sellar_niveles(r)
     _r = r
     return r
 

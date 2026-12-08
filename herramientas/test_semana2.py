@@ -362,6 +362,10 @@ def test_templo_sin_fugas():
         assert f"{zona} alcanzable: si" in r.stdout, r.stdout
     for zona in ("raices", "lodo", "huesos", "camara"):
         assert f"Nivel {zona} alcanzable: si" in r.stdout, r.stdout
+    for zona in ("guardian", "raices", "lodo", "huesos"):
+        assert f"Reaparicion {zona} alcanzable: si" in r.stdout, r.stdout
+    for zona in ("raices", "lodo", "huesos"):
+        assert f"Sello {zona} cierra: si" in r.stdout, r.stdout
 
 
 def test_templo_reintenta_si_no_esta_cargado():
@@ -457,6 +461,44 @@ def test_sin_focos_ni_marea_por_tercios():
     # La entrada del Templo queda sellada con barreras hasta el día 14, junto con la reja
     assert "minecraft:air replace minecraft:barrier" in fun("topos_semana2", "templo/reja/abrir")
     assert "minecraft:barrier replace minecraft:air" in fun("topos_semana2", "templo/reja/cerrar")
+
+
+def test_templo_niveles_nucleo_oleadas_sello_y_reaparicion():
+    import templo as T
+    for nid in ("raices", "lodo", "huesos"):
+        f = f"templo/nivel/{nid}"
+        r = fun("topos_semana2", f"{f}/revisar")
+        assert "unless score #dia topos matches 14.." in r.splitlines()[0]
+        assert "distance=..12" in r and f"function topos:{f}/iniciar" in r
+        av = fun("topos_semana2", f"{f}/avanzar")
+        assert "distance=..40" in av and f"function topos:{f}/reiniciar" in av
+        assert f"#nvo_{nid} topos matches 4.. run return run function topos:{f}/completar" in av
+        for n in (1, 2, 3):
+            assert "team join topos_foco" in fun("topos_semana2", f"{f}/ola{n}")
+        c = fun("topos_semana2", f"{f}/completar")
+        assert f"#nv_{nid} topos matches 1 run return 0" in c.splitlines()[0]
+        assert f"scoreboard players set #nv_{nid} topos 1" in c and "spawnpoint @a" in c
+        x, y, z = T.REAPARICION[nid]
+        assert f"positioned ~{x} ~{y} ~{z} run spawnpoint @a" in c
+        ap = fun("topos_semana2", f"{f}/aplicar")
+        x1, y1, z1, x2, y2, z2 = T.SELLOS_NIVEL[nid]
+        caja = f"~{x1} ~{y1} ~{z1} ~{x2} ~{y2} ~{z2}"
+        assert "unless loaded" in ap
+        assert f"if score #nv_{nid} topos matches 1 at" in ap and f"fill {caja} minecraft:air replace minecraft:barrier" in ap
+        assert f"unless score #nv_{nid} topos matches 1 at" in ap and f"fill {caja} minecraft:barrier replace minecraft:air" in ap
+        (nx, ny, nz), bloque = T.NUCLEOS[nid]
+        assert f"setblock ~{nx} ~{ny} ~{nz} {bloque}" in ap and f"setblock ~{nx} ~{ny} ~{nz} minecraft:air" in ap
+        assert f"scoreboard players operation #nv_{nid}_ap topos = #nv_{nid} topos" in ap
+        seg = fun("topos_semana2", "semana2/segundo")
+        assert f"unless score #nv_{nid}_ap topos = #nv_{nid} topos run function topos:{f}/aplicar" in seg
+        assert f"function topos:{f}/revisar" in seg
+        d = fun("topos_semana2", "semana2/al_cambiar_dia")
+        assert f"unless score #dia topos matches 14.. run function topos:{f}/rearmar" in d
+        assert f"function topos:{f}/rearmar" in fun("topos_semana2", "templo/reiniciar")
+        assert f"function topos:{f}/completar" in fun("topos_semana2", f"admin/templo/nivel/{nid}/limpiar")
+    assert "function topos:templo/huesos/pescador" in fun("topos_semana2", "templo/nivel/huesos/ola3")
+    gx, gy, gz = T.REAPARICION["guardian"]
+    assert f"positioned ~{gx} ~{gy} ~{gz} run spawnpoint @a" in fun("topos_semana2", "templo/guardian/completar")
 
 
 def main():

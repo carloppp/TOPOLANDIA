@@ -16,7 +16,7 @@ import sys
 import zipfile
 
 FORMATO = 121
-VERSION = "0.10.18"
+VERSION = "0.10.19"
 
 PACKS = {}
 
@@ -4015,6 +4015,8 @@ fn(S2, "templo/guardian/completar", [
     f"execute at {_ANC_GUARDIAN} run summon minecraft:experience_orb ~ ~1 ~ {{Value:100}}",
     'title @a title {text:"Guardián derrotado",color:"green"}',
     'title @a subtitle {text:"El camino hacia las profundidades está abierto",color:"dark_aqua"}',
+    "# Desde aquí, quien muera reaparece en la Cripta, al pie de la bajada a Raíces",
+    _EN_T + "positioned ~{} ~{} ~{} run spawnpoint @a[distance=..200] ~ ~ ~".format(*TP.REAPARICION["guardian"]),
 ])
 fn(S2, "templo/reiniciar", [
     "kill @e[tag=topos_guardian_mohoso]",
@@ -4025,11 +4027,141 @@ fn(S2, "templo/reiniciar", [
 ] + [_EN_T + _fill_rel(c, "minecraft:barrier") for c in TP.SELLOS_CRIPTA] + [
     _EN_T + _fill_rel(TP.SELLO_GUARDIAN, "minecraft:barrier"),
     "function topos:templo/llaves/rearmar",
+    "function topos:templo/nivel/raices/rearmar",
+    "function topos:templo/nivel/lodo/rearmar",
+    "function topos:templo/nivel/huesos/rearmar",
 ])
-fn(S2, "admin/templo/reiniciar", ["function topos:templo/reiniciar", msg("@s", "Templo rearmado: llaves, Cripta y Guardián.", "green")])
+fn(S2, "admin/templo/reiniciar", ["function topos:templo/reiniciar", msg("@s", "Templo rearmado: llaves, Cripta, Guardián y los núcleos de los niveles.", "green")])
 fn(S2, "admin/templo/guardian", ["function topos:templo/guardian/invocar"])
 fn(S2, "admin/templo/guardian_limpiar", ["kill @e[tag=topos_guardian_mohoso]", "function topos:templo/guardian/completar"])
 S2_SEGUNDO += ["function topos:templo/llaves/tick", "function topos:templo/guardian/revisar"]
+
+# --- Niveles profundos: núcleo, oleadas, sello de bajada y reaparición ------------------------------------
+# Cada nivel (Raíces, Lodo, Huesos) despierta cuando alguien llega a ≤12 de su núcleo: tres oleadas (en Huesos la
+# última trae al Pescador Hueco). Si se van todos (≥40) se reinician. Al limpiarlo: se rompe el núcleo, se abre el
+# sello de barreras del túnel al nivel siguiente y la reaparición del grupo baja a la entrada de ese nivel.
+# #nv_<id> = 1 si está limpio; templo/nivel/<id>/aplicar pone núcleo y sello según #nv_<id> (con reintento si la
+# zona no está cargada, comparando #nv_<id>_ap). Antes del día 14 todo queda rearmado.
+_NOMBRE_NIVEL = {"raices": "Nivel de Raíces", "lodo": "Nivel de Lodo", "huesos": "Nivel de Huesos"}
+_CABEZA_NIVEL = {"raices": "minecraft:mangrove_roots", "lodo": "minecraft:mud", "huesos": "minecraft:bone_block"}
+_OLAS_NIVEL = {"raices": ["zzzdw", "zzzddw", "zzzzddww"], "lodo": ["sssdd", "sssddd", "ssssdddw"],
+               "huesos": ["kkkkb", "kkkbbb", "kkb"]}
+_SIG_NIVEL = {"raices": "el Nivel de Lodo", "lodo": "el Nivel de Huesos", "huesos": "la Cámara de la Madre"}
+
+
+def _mob_nivel(nid, tipo):
+    tags = f'Tags:["topos_visto","topos_nuevo","topos_templo_mob","topos_nm_{nid}"],PersistenceRequired:1b'
+    casco = f',equipment:{{head:{{id:"{_CABEZA_NIVEL[nid]}",count:1}}}},drop_chances:{{head:0.0f}}'
+    return {
+        "z": f"summon minecraft:zombie ~ ~ ~ {{{tags}{casco}}}",
+        "w": f"summon minecraft:witch ~ ~ ~ {{{tags}}}",
+        "s": f"summon minecraft:slime ~ ~ ~ {{{tags},Size:2}}",
+        "d": f"summon minecraft:drowned ~ ~ ~ {{{tags}{casco}}}",
+        "k": f"summon minecraft:skeleton ~ ~ ~ {{{tags}{casco}}}",
+        "b": f"summon minecraft:bogged ~ ~ ~ {{{tags}{casco}}}",
+    }[tipo]
+
+
+for _nid in ("raices", "lodo", "huesos"):
+    _f = f"templo/nivel/{_nid}"
+    _nom = _NOMBRE_NIVEL[_nid]
+    (_nx, _ny, _nz), _nbloque = TP.NUCLEOS[_nid]
+    _EN_N = f"execute at {TEMPLO_ORIG} positioned ~{_nx} ~{_ny} ~{_nz} "
+    _sx1, _sy1, _sz1, _sx2, _sy2, _sz2 = TP.SELLOS_NIVEL[_nid]
+    _SELLO_N = f"~{_sx1} ~{_sy1} ~{_sz1} ~{_sx2} ~{_sy2} ~{_sz2}"
+    _pts = TP.puntos_olas(_nid)
+    S2_LOAD += [f"execute unless score #nv_{_nid} topos matches 0.. run scoreboard players set #nv_{_nid} topos 0",
+                f"execute unless score #nvo_{_nid} topos matches 0.. run scoreboard players set #nvo_{_nid} topos 0",
+                f"execute unless score #nv_{_nid}_ap topos matches -1.. run scoreboard players set #nv_{_nid}_ap topos -1"]
+    for _n, _ola in enumerate(_OLAS_NIVEL[_nid], 1):
+        _lineas = [f"execute positioned ~{_pts[i % len(_pts)][0]} ~{_pts[i % len(_pts)][1]} ~{_pts[i % len(_pts)][2]} "
+                   f"run {_mob_nivel(_nid, t)}" for i, t in enumerate(_ola)]
+        if _nid == "huesos" and _n == 3:
+            _lineas.append("execute positioned ~ ~-1 ~13 run function topos:templo/huesos/pescador")
+            _lineas.append("tag @e[tag=topos_pescador,tag=topos_nuevo] add topos_nm_huesos")
+        fn(S2, f"{_f}/ola{_n}", ["# Corre en el núcleo del nivel"] + _lineas + [
+            "team join topos_foco @e[tag=topos_nuevo,distance=..40]",
+            "tag @e[tag=topos_nuevo,distance=..40] remove topos_nuevo"])
+    fn(S2, f"{_f}/revisar", [
+        "execute unless score #dia topos matches 14.. run return 0",
+        f"execute if score #nv_{_nid} topos matches 1 run return 0",
+        f"execute at {TEMPLO_ORIG} positioned ~{_nx} ~{_ny} ~{_nz} unless loaded ~ ~ ~ run return 0",
+        f"execute if score #nvo_{_nid} topos matches 0 {_EN_N[8:]}if entity @a[distance=..12,gamemode=!spectator,gamemode=!creative] "
+        f"run return run function topos:{_f}/iniciar",
+        f"execute if score #nvo_{_nid} topos matches 1.. {_EN_N[8:]}run function topos:{_f}/avanzar",
+    ])
+    fn(S2, f"{_f}/iniciar", [
+        "# Corre en el núcleo del nivel",
+        f"scoreboard players set #nvo_{_nid} topos 1",
+        f'title @a[distance=..40] subtitle {{text:"{_nom}",color:"dark_green"}}',
+        'title @a[distance=..40] title {text:"Oleada 1",color:"red"}',
+        "playsound minecraft:event.raid.horn hostile @a[distance=..60] ~ ~ ~ 1 0.9",
+        f"function topos:{_f}/ola1",
+    ])
+    _final = "El Pescador Hueco" if _nid == "huesos" else "Oleada final"
+    fn(S2, f"{_f}/avanzar", [
+        "# Corre en el núcleo del nivel",
+        f"execute unless entity @a[distance=..40,gamemode=!spectator] run return run function topos:{_f}/reiniciar",
+        f"execute if entity @e[tag=topos_nm_{_nid}] run return 0",
+        f"scoreboard players add #nvo_{_nid} topos 1",
+        f"execute if score #nvo_{_nid} topos matches 4.. run return run function topos:{_f}/completar",
+        f'execute if score #nvo_{_nid} topos matches 2 run title @a[distance=..40] title {{text:"Oleada 2",color:"red"}}',
+        f'execute if score #nvo_{_nid} topos matches 3 run title @a[distance=..40] title {{text:"{_final}",color:"dark_red"}}',
+        "playsound minecraft:event.raid.horn hostile @a[distance=..60] ~ ~ ~ 1 0.9",
+        f"execute if score #nvo_{_nid} topos matches 2 run function topos:{_f}/ola2",
+        f"execute if score #nvo_{_nid} topos matches 3 run function topos:{_f}/ola3",
+    ])
+    fn(S2, f"{_f}/reiniciar", [
+        f"kill @e[tag=topos_nm_{_nid}]",
+        f"scoreboard players set #nvo_{_nid} topos 0",
+        "bossbar set topos:pescador visible false" if _nid == "huesos" else "# -",
+        msg("@a", f"Se fueron todos del {_nom}: las oleadas empiezan de nuevo.", "red"),
+    ])
+    fn(S2, f"{_f}/completar", [
+        f"execute if score #nv_{_nid} topos matches 1 run return 0",
+        f"scoreboard players set #nv_{_nid} topos 1",
+        f"scoreboard players set #nvo_{_nid} topos 0",
+        f"kill @e[tag=topos_nm_{_nid}]",
+        "bossbar set topos:pescador visible false" if _nid == "huesos" else "# -",
+        f"function topos:{_f}/aplicar",
+        _EN_N + "run particle minecraft:totem_of_undying ~ ~0.5 ~ 0.6 0.6 0.6 0.3 80",
+        _EN_N + "run playsound minecraft:block.beacon.deactivate master @a[distance=..60] ~ ~ ~ 2 0.7",
+        _EN_N + "run summon minecraft:experience_orb ~ ~1 ~ {Value:80}",
+        f'title @a[distance=..200] title {{text:"{_nom} limpio",color:"green"}}',
+        f'title @a[distance=..200] subtitle {{text:"Se abrió la bajada a {_SIG_NIVEL[_nid]}",color:"dark_aqua"}}',
+        f'tellraw @a [{PREFIX},{{selector:"@p[gamemode=!spectator]",color:"aqua"}},'
+        f'{{text:" rompió el núcleo del {_nom}. Bajen a {_SIG_NIVEL[_nid]}.",color:"green"}}]',
+        "# La reaparición del grupo baja a la entrada del nivel siguiente",
+        _EN_T + "positioned ~{} ~{} ~{} run spawnpoint @a[distance=..200] ~ ~ ~".format(*TP.REAPARICION[_nid]),
+    ])
+    fn(S2, f"{_f}/rearmar", [
+        f"kill @e[tag=topos_nm_{_nid}]",
+        f"scoreboard players set #nv_{_nid} topos 0",
+        f"scoreboard players set #nvo_{_nid} topos 0",
+        f"function topos:{_f}/aplicar",
+    ])
+    fn(S2, f"{_f}/aplicar", _cab + [
+        f"# Núcleo y sello según #nv_{_nid}; si la zona no está cargada no hace nada y semana2/segundo reintenta",
+        f"execute at {TEMPLO_ORIG} unless loaded ~{_nx} ~ ~{_nz} run return 0",
+        f"execute at {TEMPLO_ORIG} unless loaded ~{_sx1} ~ ~{_sz1} run return 0",
+        f"execute at {TEMPLO_ORIG} unless loaded ~{_sx2} ~ ~{_sz2} run return 0",
+        f"execute if score #nv_{_nid} topos matches 1 at {TEMPLO_ORIG} run fill {_SELLO_N} minecraft:air replace minecraft:barrier",
+        f"execute if score #nv_{_nid} topos matches 1 at {TEMPLO_ORIG} run setblock ~{_nx} ~{_ny} ~{_nz} minecraft:air",
+        f"execute unless score #nv_{_nid} topos matches 1 at {TEMPLO_ORIG} run fill {_SELLO_N} minecraft:barrier replace minecraft:air",
+        f"execute unless score #nv_{_nid} topos matches 1 at {TEMPLO_ORIG} run setblock ~{_nx} ~{_ny} ~{_nz} {_nbloque}",
+        f"scoreboard players operation #nv_{_nid}_ap topos = #nv_{_nid} topos",
+    ])
+    fn(S2, f"admin/templo/nivel/{_nid}/limpiar", [
+        f"execute at {TEMPLO_ORIG} positioned ~{_nx} ~{_ny} ~{_nz} run function topos:{_f}/completar",
+        msg("@s", f"{_nom} limpio: núcleo roto y bajada abierta (si la zona no está cargada, se abre al cargarse).", "green"),
+    ])
+    fn(S2, f"admin/templo/nivel/{_nid}/rearmar", [
+        f"function topos:{_f}/rearmar",
+        msg("@s", f"{_nom} rearmado: núcleo puesto y bajada cerrada.", "green"),
+    ])
+    S2_DIA += [f"execute unless score #dia topos matches 14.. run function topos:{_f}/rearmar"]
+    S2_SEGUNDO += [f"function topos:{_f}/revisar",
+                   f"execute unless score #nv_{_nid}_ap topos = #nv_{_nid} topos run function topos:{_f}/aplicar"]
 # Botín T1 del Atrio (cofres entre raíces, bajo el agua)
 js(S2, f"data/topos/loot_table/templo/t1.json", {"type": "minecraft:chest", "pools": [
     {"rolls": {"type": "minecraft:uniform", "min": 4, "max": 6}, "entries": [
