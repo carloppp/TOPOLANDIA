@@ -9,16 +9,20 @@ Campaña cooperativa de 3 semanas para **Minecraft Java 26.3** (formato de datap
 | `topos_semana2` | Pescadora, armadura de Marea, Perlas Abisales, Señales de la semana 2, Noche de Marea, los tres focos y el Templo Ahogado | Días 8 a 14 (`admin/dia/8` lo activa) |
 | `topos_semana3` | Fortaleza de Ceniza, Señor de la Grieta, Forjador y armadura de Ceniza | Día 15 (en desarrollo) |
 
-Versión actual: **0.10.0**.
+Versión actual: **0.10.10**.
 
 ## Estructura del repositorio
 
 ```
 generar_datapacks.py   # fuente única: genera todos los packs
 minas.py               # escultor de Las Minas Olvidadas (montaña, dungeon, puertas, estatua)
+escultor.py            # motor de escultura común de la semana 2 (cavernas, túneles, cáscara, comandos)
+focos.py               # los tres focos de corrupción (miniarenas hundidas)
+templo.py              # El Templo Ahogado: hondonada con la marea, frontón, bajada y Atrio (Subida 1)
 herramientas/          # simulador para revisar la mina (vistas, recorrido, fugas, picado entre zonas)
 dist/                  # zips listos para subir (topos_core.zip, topos_semana1.zip, topos_semana2.zip)
 herramientas/test_semana2.py  # pruebas del generador: python herramientas/test_semana2.py
+herramientas/validar_templo.py # fugas y recorrido del Templo
 docs/                  # diseño de la campaña y de la mina
 servidor/              # datapacks de terceros y propios traducidos al español (26.3)
 ```
@@ -31,6 +35,16 @@ python3 generar_datapacks.py
 ```
 
 Eso crea `salida/topos_core.zip`, `salida/topos_semana1.zip` y `salida/topos_semana2.zip`. Después se copian a `dist/` y se hace commit.
+
+## Semana 2: preparación del admin (subida del lunes 21)
+
+1. Subir los tres zips de `dist/` y hacer `/reload`. `admin/diagnostico` debe mostrar core, semana1 y semana2 en la misma versión.
+2. `admin/dia/8` activa la semana 2 (Hard, sin keep_inventory, `topos_semana2` habilitado).
+3. Anclas: `admin/ancla/pescadora` en el muelle del pantano y 4 a 6 `admin/ancla/remolino` sobre agua honda (mar o pantano).
+4. Pararse en el pantano y correr `admin/construir/templo` (mide el suelo solo; tarda un par de minutos). Al terminar, el Diario ya tiene las coordenadas.
+5. Pararse en cada sitio de foco (cerca del pantano, a ~60-100 bloques del Templo) y correr `admin/construir/foco_raices`, `foco_lodo` y `foco_huesos`, uno a la vez. `admin/construir/focos` los reconstruye en sus anclas.
+6. Los focos se activan solos en su día (10, 11 y 12). Cada uno limpio baja un tercio la marea que tapa el frontón. La reja del Atrio se abre con `admin/dia/14`.
+7. Atajos: `admin/foco/<id>/limpiar` y `admin/foco/<id>/reiniciar`, `admin/templo/abrir_reja` y `cerrar_reja`, `admin/construir/cancelar_<obra>`.
 
 ## Las Minas Olvidadas
 

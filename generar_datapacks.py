@@ -16,7 +16,7 @@ import sys
 import zipfile
 
 FORMATO = 121
-VERSION = "0.10.9"
+VERSION = "0.10.10"
 
 PACKS = {}
 
@@ -539,6 +539,20 @@ AYUDA = [
     ("Día 3: habilitar armadura de Cobre Cargado", "topos:admin/habilitar_cobre"),
     ("Iniciar jefe", "topos:admin/jefe/"), ("Dar objetos", "topos:admin/dar/"),
     ("Cambiar semana", "topos:admin/semana"),
+    # Semana 2 (las de construir/templo/foco existen con topos_semana2 activo: día 8 en adelante)
+    ("Semana 2: día 8..14", "topos:admin/dia/"),
+    ("Semana 2: ancla de la Pescadora (muelle)", "topos:admin/ancla/pescadora"),
+    ("Semana 2: ancla de remolino de la Marea viva (4 a 6)", "topos:admin/ancla/remolino"),
+    ("Semana 2: construir el Templo Ahogado (en el pantano, en tus pies)", "topos:admin/construir/templo"),
+    ("Semana 2: construir un foco en tus pies (raices, lodo, huesos)", "topos:admin/construir/foco_"),
+    ("Semana 2: reconstruir los focos ya puestos", "topos:admin/construir/focos"),
+    ("Semana 2: mover un foco a tus pies", "topos:admin/foco/"),
+    ("Semana 2: limpiar o rearmar un foco", "topos:admin/foco/"),
+    ("Semana 2: reja del Atrio", "topos:admin/templo/"),
+    ("Semana 2: ir al Templo", "topos:admin/construir/ir_templo"),
+    ("Semana 2: cancelar una obra", "topos:admin/construir/cancelar_"),
+    ("Día 11: habilitar armadura de Marea", "topos:admin/habilitar_marea"),
+    ("Marea viva: abrir / cerrar (pruebas)", "topos:admin/marea_viva/"),
 ]
 fn(C, "admin/ayuda", [f'tellraw @s [{PREFIX},{txt("Funciones de admin (clic para escribirlas):", "gold")}]'] + [
     f'tellraw @s {{text:"  • {t}",color:"aqua",click_event:{{action:"suggest_command",command:"/function {c}"}}}}'
