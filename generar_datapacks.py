@@ -1196,7 +1196,7 @@ DIAS = {
         "Dejen en el Campamento lo que no quieran perder y repártanse las pociones. Mañana bajamos todos.",
     ]),
     7: ("Domingo 20", "Las Minas Olvidadas", [
-        "Llegó el día, banda. Bajen juntos y nadie se me separa.",
+        "Llegó el día, monkeys. Bajen juntos y nadie se me separa.",
         "Mucha suerte. Aquí los espero con la fogata encendida.",
     ]),
 }
@@ -1331,7 +1331,7 @@ LIBROS = {
                                     "• Comida y bloques")]),
     7: ("Día 7 · Las Minas", [_pg(("Día 7\\n\\n", "dark_red", True),
                                  "¡Hoy bajamos!\\n\\nTodos juntos y nadie se separa.\\n\\n",
-                                 ("Suerte, banda.", "dark_gray"))]),
+                                 ("Suerte, monkeys.", "dark_gray"))]),
     8: ("Acto I completado", [_pg(("¡LO LOGRARON!\\n\\n", "dark_red", True),
                                  "El Fragmento de Piedra es nuestro. ¡Qué equipo!\\n\\n", ("Lo que sigue: el Templo Ahogado.", "dark_gray"))]),
 }
