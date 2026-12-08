@@ -16,7 +16,7 @@ import sys
 import zipfile
 
 FORMATO = 121
-VERSION = "0.10.8"
+VERSION = "0.10.9"
 
 PACKS = {}
 
@@ -1029,6 +1029,13 @@ fn(C, "casino/pagar", [
     "execute as @a if score @s casino_pid = #pid casino run tag @s add topos_ganador",
     "# Si el jugador se desconectó, el premio se pierde",
     "execute unless entity @a[tag=topos_ganador] run return 0",
+    "# Semana 2 (v0.10.9): desde el día 9, un tercio de los premios de carbón pasan a ser Perlas Abisales",
+    "scoreboard players set #pz casino 0",
+    "execute if score #dia topos matches 9.. if score #res casino matches 1..2 store result score #pz casino run random value 1..3",
+    "execute if score #pz casino matches 1 if score #res casino matches 1 run scoreboard players set #res casino 13",
+    "execute if score #pz casino matches 1 if score #res casino matches 2 run scoreboard players set #res casino 14",
+    "execute if score #dia topos matches 9.. if score #res casino matches 13 run function topos:casino/premio/perlas",
+    "execute if score #dia topos matches 9.. if score #res casino matches 14 run function topos:casino/premio/perlas_medio",
     "execute if score #res casino matches 1 run function topos:casino/premio/carbon",
     "execute if score #res casino matches 2 run function topos:casino/premio/carbon_medio",
     "execute if score #res casino matches 3 run function topos:casino/premio/hierro",
@@ -1132,6 +1139,19 @@ fn(C, "casino/premio/nucleo", [give("nucleo", 1, GANADOR)] + _cas_aviso("¡¡3/3
     f'title @a subtitle [{{selector:"{GANADOR}",color:"aqua"}},{{text:" ganó un Núcleo",color:"gold"}}]',
     f'tellraw @a [{PREFIX},{{selector:"{GANADOR}",color:"aqua"}},{{text:" ¡se sacó un Núcleo de Cobre Cargado en el Casino!",color:"gold"}}]'])
 
+fn(C, "casino/premio/perlas", [give("perla_abisal", 8, GANADOR)] + _cas_aviso("¡3/3 Marea! 8 Perlas Abisales", "dark_aqua", "minecraft:entity.player.levelup", 1.1, "minecraft:bubble_pop") + [
+    f'tellraw @a [{PREFIX},{{selector:"{GANADOR}",color:"aqua"}},{{text:" sacó la Marea en el Casino: 8 Perlas Abisales.",color:"dark_aqua"}}]'])
+fn(C, "casino/premio/perlas_medio", [give("perla_abisal", 3, GANADOR)] + _cas_aviso("2/3 Marea: 3 Perlas Abisales", "dark_aqua", "minecraft:entity.experience_orb.pickup", 1.1, "minecraft:bubble_pop"))
+_m1x, _m1zb, _m1f = CAMP.MAQUINAS[0]
+_m1zf = CAMP.maquina_partes(_m1x, _m1zb, _m1f)[1]
+fn(C, "casino/rotulo_marea", [
+    "# Rótulo 'Marea' sobre la tragamonedas 1 (desde el día 9; lo pone y lo quita semana2/al_cambiar_dia)",
+    "kill @e[tag=topos_rotulo_marea]",
+    f'execute at {CAMP_ORIGEN} run summon minecraft:text_display ~{_m1x + 2} ~6.6 ~{_m1zf + 0.5} '
+    '{text:{text:"≈ Marea ≈",color:"dark_aqua",bold:true},billboard:"center",background:0,'
+    'brightness:{sky:15,block:15},Tags:["topos_casino_ent","topos_rotulo_marea"]}',
+])
+
 # Cajero
 fn(C, "npc/cajero/aparecer", [
     "kill @e[tag=topos_cajero,distance=..3]",
@@ -1169,6 +1189,7 @@ _cas_ent += [
     "kill @e[tag=topos_cajero]",
     "scoreboard players set #giro casino 0",
     "execute if score #dia topos matches 2.. at @e[type=minecraft:marker,tag=topos_a_cajero,limit=1] run function topos:npc/cajero/aparecer",
+    "execute if score #dia topos matches 9.. run function topos:casino/rotulo_marea",
 ]
 fn(C, "casino/colocar", _cas_ent)
 # Puerta del casino: tapiada con tablones hasta el día 2
@@ -3951,6 +3972,11 @@ js(S2, f"data/topos/loot_table/templo/t1.json", {"type": "minecraft:chest", "poo
                              {"type": "minecraft:item", "name": "minecraft:potion", "weight": 20,
                               "functions": [{"function": "minecraft:set_potion", "id": "minecraft:water_breathing"}]}]},
 ]})
+
+
+# Casino: rótulo "Marea" sobre la tragamonedas 1 desde el día 9 (el premio de Perlas vive en el core)
+S2_DIA += ["kill @e[tag=topos_rotulo_marea]",
+           "execute if score #dia topos matches 9.. run function topos:casino/rotulo_marea"]
 
 
 # (aquí van las secciones de la semana 2; al final, _cerrar_semana2() escribe load/segundo/al_cambiar_dia)

@@ -276,6 +276,14 @@ def test_escultor_agua_en_rellenos():
     assert sum(1 for c in todo if c.startswith("setblock") and c.endswith("minecraft:water")) < 40
 
 
+def test_casino_perlas():
+    assert "perla_abisal" in fun("topos_core", "casino/premio/perlas")
+    assert any("#dia topos matches 9.." in l and "casino/premio/perlas" in l
+               for p, t in G.PACKS["topos_core"].items() if "casino" in p for l in t.splitlines())
+    d = fun("topos_semana2", "semana2/al_cambiar_dia")
+    assert "kill @e[tag=topos_rotulo_marea]" in d and "function topos:casino/rotulo_marea" in d
+
+
 def main():
     filtro = sys.argv[1] if len(sys.argv) > 1 else ""
     pruebas = [(n, f) for n, f in sorted(globals().items()) if n.startswith("test_") and filtro in n]
