@@ -23,11 +23,23 @@ mejor botín.
 - **Barreras**: nadie entra antes de tiempo. La entrada queda sellada hasta `admin/dia/14`; cada
   bajada entre niveles, hasta romper el núcleo del nivel.
 
+## Cambio aprobado posterior: alas y Guardián Mohoso
+
+Carlo decidió conservar el planteamiento visual inicial de las dos alas y reincorporar al Guardián Mohoso:
+
+- Después del Atrio, la ruta se divide en el **Ala Hundida** y el **Ala Seca**.
+- Las dos alas son obligatorias. Cada una entrega una mitad de una llave de cobre oxidado.
+- Ambas rutas se reúnen ante la **Cripta del Guardián Mohoso**; la puerta solo abre con las dos mitades.
+- El Guardián es un minijefe cubierto de musgo y enredaderas, con armadura de cobre oxidado y una cadena.
+- Derrotarlo abre el sello hacia los niveles profundos: Raíces, Lodo, Huesos y la Cámara de la Madre.
+- Las alas y la Cripta se agregan al recorrido; no sustituyen ninguno de esos niveles profundos.
+
+Este cambio manda sobre las menciones posteriores que eliminan al Guardián.
+
 ## No metas
 
 - Focos en la superficie (se quitan: días 10 a 12 ya no tienen foco).
 - Marea del Templo que baja por tercios (se quita).
-- Guardián Mohoso y las dos mitades de la llave (su papel lo toma el Pescador Hueco).
 
 ## Anti-metas
 

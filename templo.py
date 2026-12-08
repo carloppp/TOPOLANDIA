@@ -15,7 +15,9 @@ import math
 
 import escultor as E
 
-CAJA = (-30, -60, -24, 30, 16, 66)
+# Subida 2: la caja ya incluye la Galería, las dos alas obligatorias y la Cripta.
+# Los niveles profundos crecerán hacia y=-95 y z>170 en la siguiente subida.
+CAJA = (-110, -124, -24, 110, 16, 190)
 HOND_FONDO = -10
 # Atrio
 A_CX, A_CZ, A_PISO, A_ALTO, A_R = 0, 34, -52, 22, 22
@@ -32,6 +34,27 @@ SELLO = (-3, HOND_FONDO, 9, 3, HOND_FONDO + 7, 9)
 REJA_Z = 60
 REJA = (-6, A_PISO, REJA_Z, 6, A_PISO + 8, REJA_Z)
 LOOT_T1 = "topos:templo/t1"
+LOOT_T2 = "topos:templo/t2"
+LOOT_T3 = "topos:templo/t3"
+LOOT_T4 = "topos:templo/t4"
+
+# (centro x, piso y, centro z, radio x, radio z, alto)
+GALERIA = (0, -48, 82, 31, 17, 16)
+ALAS = {
+    "hundida": (-52, -56, 116, 29, 24, 22),
+    "seca": (52, -56, 116, 29, 24, 22),
+}
+CRIPTA = (0, -64, 158, 27, 22, 24)
+SALIDA_PROFUNDA = (0, -66, 174)
+# Dos entradas laterales a la Cripta y el sello sur que custodia el Guardián.
+SELLOS_CRIPTA = [(-19, -64, 139, -10, -54, 139), (10, -64, 139, 19, -54, 139)]
+SELLO_GUARDIAN = (-4, -64, 174, 4, -53, 174)
+NIVELES_PROFUNDOS = {
+    "raices": (-58, -80, 150, 32, 28, 27),
+    "lodo": (58, -91, 120, 32, 28, 27),
+    "huesos": (58, -102, 58, 30, 25, 26),
+    "camara": (-42, -114, 58, 34, 29, 31),
+}
 
 _r = None
 
@@ -58,6 +81,179 @@ def _excavar(r):
     # Túnel del fondo sur (donde empezará la Nave): inundado, termina en roca
     r.tubo([(0, A_PISO, A_CZ + A_R - 6), (0, A_PISO, REJA_Z + 3)], ancho=9, alto=8, estilo="prismarina", amp=0.12,
            agua_hasta=A_AGUA)
+    # Galería seca y bifurcación. El túnel sube por encima del nivel del agua antes de abrirse.
+    gx, gy, gz, grx, grz, gh = GALERIA
+    r.tubo([(0, A_PISO, REJA_Z), (0, -50, 69), (0, gy, gz - grz + 3)], ancho=11, alto=10,
+           estilo="prismarina", amp=0.12, agua_hasta=A_AGUA)
+    r.caverna(gx, gy, gz, grx, grz, gh, estilo="templo", amp=0.12, p=3.2, techo_amp=0.08)
+    # Dos alas paralelas: la izquierda inundada, la derecha seca.
+    hx, hy, hz, hrx, hrz, hh = ALAS["hundida"]
+    sx, sy, sz, srx, srz, sh = ALAS["seca"]
+    r.tubo([(-15, gy, gz + 5), (-31, -52, 96), (hx, hy, hz - hrz + 4)], ancho=11, alto=10,
+           estilo="prismarina", amp=0.14, agua_hasta=-42)
+    r.caverna(hx, hy, hz, hrx, hrz, hh, estilo="prismarina", amp=0.15, p=2.7, techo_amp=0.12,
+              agua_hasta=-42)
+    r.tubo([(15, gy, gz + 5), (31, -52, 96), (sx, sy, sz - srz + 4)], ancho=11, alto=10,
+           estilo="templo", amp=0.14)
+    r.caverna(sx, sy, sz, srx, srz, sh, estilo="templo", amp=0.15, p=2.7, techo_amp=0.12)
+    # Ambas alas desembocan ante la misma Cripta; ninguna puede omitirse en la mecánica final.
+    cx, cy, cz, crx, crz, ch = CRIPTA
+    r.tubo([(hx, hy, hz + hrz - 4), (-34, -60, 143), (-14, cy, cz - crz + 3)], ancho=11, alto=10,
+           estilo="prismarina", amp=0.12, agua_hasta=-54)
+    r.tubo([(sx, sy, sz + srz - 4), (34, -60, 143), (14, cy, cz - crz + 3)], ancho=11, alto=10,
+           estilo="templo", amp=0.12)
+    r.caverna(cx, cy, cz, crx, crz, ch, estilo="templo", amp=0.13, p=2.5, techo_amp=0.14)
+    r.tubo([(0, cy, cz + crz - 4), SALIDA_PROFUNDA], ancho=13, alto=11, estilo="templo", amp=0.12)
+    # Descenso profundo: vuelve sobre la planta del Templo, pero varios estratos por debajo.
+    rx, ry, rz, rrx, rrz, rh = NIVELES_PROFUNDOS["raices"]
+    lx, ly, lz, lrx, lrz, lh = NIVELES_PROFUNDOS["lodo"]
+    hx2, hy2, hz2, hrx2, hrz2, hh2 = NIVELES_PROFUNDOS["huesos"]
+    mx, my, mz, mrx, mrz, mh = NIVELES_PROFUNDOS["camara"]
+    r.tubo([SALIDA_PROFUNDA, (-20, -71, 181), (-43, -77, 174), (rx, ry, rz + rrz - 4)],
+           ancho=13, alto=12, estilo="templo", amp=0.13)
+    r.caverna(rx, ry, rz, rrx, rrz, rh, estilo="templo", amp=0.17, p=2.35, techo_amp=0.18)
+    r.tubo([(rx + rrx - 5, ry, rz), (-18, -84, 135), (20, -88, 132), (lx - lrx + 5, ly, lz)],
+           ancho=13, alto=12, estilo="templo", amp=0.15)
+    r.caverna(lx, ly, lz, lrx, lrz, lh, estilo="templo", amp=0.17, p=2.4, techo_amp=0.16)
+    r.tubo([(lx, ly, lz - lrz + 5), (lx, -96, 91), (hx2, hy2, hz2 + hrz2 - 4)],
+           ancho=13, alto=12, estilo="templo", amp=0.15)
+    r.caverna(hx2, hy2, hz2, hrx2, hrz2, hh2, estilo="templo", amp=0.16, p=2.45, techo_amp=0.16)
+    r.tubo([(hx2 - hrx2 + 5, hy2, hz2), (18, -106, 58), (-8, -110, 58), (mx + mrx - 5, my, mz)],
+           ancho=15, alto=13, estilo="templo", amp=0.14)
+    r.caverna(mx, my, mz, mrx, mrz, mh, estilo="prismarina", amp=0.14, p=2.7, techo_amp=0.18)
+
+
+def _galeria_y_alas(r):
+    """Decoración construible de la bifurcación, pedestales y anclas de las dos llaves."""
+    gx, gy, gz, grx, _, gh = GALERIA
+    # Galería: ritmo de columnas, cadenas y luz de alma.
+    for x in range(-24, 25, 8):
+        for z in (gz - 8, gz + 8):
+            r.caja(x, gy, z, x + 1, gy + 9, z + 1, "minecraft:mossy_stone_bricks")
+            r.put(x, gy + 4, z - (1 if z > gz else -1), "minecraft:soul_lantern[hanging=true]")
+            r.put(x, gy + 5, z - (1 if z > gz else -1), "minecraft:chain")
+    r.caja(gx - 3, gy - 1, gz - 2, gx + 3, gy - 1, gz + 2, "minecraft:chiseled_stone_bricks")
+    for x, z in ((-24, gz - 5), (24, gz - 5), (-24, gz + 5), (24, gz + 5)):
+        r.put(x, gy, z, f'minecraft:chest[facing=north]{{LootTable:"{LOOT_T1}"}}')
+    # Ala Hundida: raíces, luces de piso y una fosa de burbujas que obliga a nadar con cuidado.
+    hx, hy, hz, hrx, hrz, _ = ALAS["hundida"]
+    for x in range(hx - 20, hx + 21, 8):
+        r.put(x, hy - 1, hz, "minecraft:sea_lantern")
+    for x, z in ((hx - 15, hz - 10), (hx + 14, hz - 4), (hx - 9, hz + 9), (hx + 12, hz + 12)):
+        for y in range(hy, hy + 10):
+            if r.get(x, y, z) == "minecraft:water":
+                r.put(x, y, z, "minecraft:mangrove_roots[waterlogged=true]")
+    for x in range(hx - 4, hx + 5, 2):
+        r.put(x, hy - 1, hz + 3, "minecraft:magma_block")
+    # Pedestal izquierdo y ancla de la mitad de llave.
+    r.caja(hx - 2, hy, hz + 15, hx + 2, hy + 1, hz + 18, "minecraft:oxidized_cut_copper")
+    r.put(hx, hy + 2, hz + 16, "minecraft:waxed_oxidized_copper_grate[waterlogged=true]")
+    r.ancla(hx, hy + 3, hz + 16, "topos_a_llave_hundida")
+    # Ala Seca: balcones de mangle, telarañas y piso de lodo interrumpido.
+    sx, sy, sz, srx, srz, _ = ALAS["seca"]
+    for lado in (-1, 1):
+        bx = sx + lado * 19
+        r.caja(bx - 2, sy + 7, sz - 14, bx + 2, sy + 7, sz + 14, "minecraft:mangrove_planks")
+        r.caja(bx - 2, sy + 8, sz - 14, bx - 2 if lado < 0 else bx + 2, sy + 9, sz + 14,
+               "minecraft:mangrove_fence")
+    for x, z in ((sx - 12, sz - 8), (sx + 9, sz - 2), (sx - 4, sz + 8), (sx + 14, sz + 11)):
+        r.caja(x - 2, sy - 1, z - 2, x + 2, sy - 1, z + 2, "minecraft:mud")
+    for x, y, z in ((sx - 18, sy + 5, sz - 12), (sx + 17, sy + 8, sz), (sx - 7, sy + 11, sz + 13)):
+        r.put(x, y, z, "minecraft:cobweb")
+    r.caja(sx - 2, sy, sz + 15, sx + 2, sy + 1, sz + 18, "minecraft:oxidized_cut_copper")
+    r.put(sx, sy + 2, sz + 16, "minecraft:waxed_oxidized_copper_grate")
+    r.ancla(sx, sy + 3, sz + 16, "topos_a_llave_seca")
+
+
+def _cripta(r):
+    """Cripta circular con sarcófagos, puerta de dos llaves y ancla del Guardián Mohoso."""
+    cx, cy, cz, _, _, _ = CRIPTA
+    for a in range(0, 360, 45):
+        x = round(cx + 17 * math.cos(math.radians(a)))
+        z = round(cz + 14 * math.sin(math.radians(a)))
+        r.caja(x - 2, cy, z - 1, x + 2, cy + 1, z + 1, "minecraft:mossy_stone_bricks")
+        r.caja(x - 1, cy + 2, z, x + 1, cy + 2, z, "minecraft:chiseled_stone_bricks")
+    r.caja(cx - 8, cy, cz + 17, cx + 8, cy + 12, cz + 20, "minecraft:deepslate_bricks")
+    r.caja(cx - 4, cy + 1, cz + 16, cx + 4, cy + 8, cz + 20, "minecraft:barrier")
+    for x in (-2, 2):
+        r.put(cx + x, cy + 5, cz + 15, "minecraft:oxidized_copper_bulb[lit=false]")
+    for x1, y1, z1, x2, y2, z2 in SELLOS_CRIPTA:
+        r.caja(x1, y1, z1, x2, y2, z2, "minecraft:barrier")
+    r.caja(*SELLO_GUARDIAN, "minecraft:barrier")
+    r.caja(cx - 3, cy, cz - 1, cx + 3, cy, cz + 3, "minecraft:moss_block")
+    r.ancla(cx, cy + 1, cz + 1, "topos_a_guardian_mohoso")
+
+
+def _decorar_niveles_profundos(r):
+    """Hitos visuales de Raíces, Lodo, Huesos y la arena final."""
+    # Raíces: columnas orgánicas que bajan del techo y núcleo verde central.
+    x, y, z, rx, rz, alto = NIVELES_PROFUNDOS["raices"]
+    for dx, dz, grosor in ((-18, -12, 2), (17, -9, 2), (-10, 13, 3), (15, 14, 2), (0, -18, 2)):
+        for yy in range(y, y + alto - 2):
+            desvio = round(math.sin((yy - y) * 0.45 + dx) * 1.5)
+            r.caja(x + dx + desvio - grosor // 2, yy, z + dz - grosor // 2,
+                   x + dx + desvio + grosor // 2, yy, z + dz + grosor // 2, "minecraft:mangrove_roots")
+    r.caja(x - 3, y, z - 3, x + 3, y + 2, z + 3, "minecraft:moss_block")
+    r.put(x, y + 3, z, "minecraft:verdant_froglight")
+    r.ancla(x, y + 1, z, "topos_a_nivel_raices")
+    for a in range(0, 360, 45):
+        cx, cz = round(x + 23 * math.cos(math.radians(a))), round(z + 19 * math.sin(math.radians(a)))
+        r.put(cx, y, cz, f'minecraft:chest[facing=north]{{LootTable:"{LOOT_T2}"}}')
+    # Lodo: pirámide escalonada, charcos y piso lento.
+    x, y, z, rx, rz, alto = NIVELES_PROFUNDOS["lodo"]
+    for k in range(5):
+        r.caja(x - 12 + 2 * k, y + k, z - 10 + 2 * k, x + 12 - 2 * k, y + k,
+               z + 10 - 2 * k, "minecraft:mud_bricks" if k % 2 else "minecraft:packed_mud")
+    for dx, dz in ((-20, -12), (19, -10), (-18, 13), (20, 12)):
+        r.caja(x + dx - 4, y - 1, z + dz - 3, x + dx + 4, y - 1, z + dz + 3, "minecraft:mud")
+        r.caja(x + dx - 2, y, z + dz - 1, x + dx + 2, y, z + dz + 1, "minecraft:water")
+    r.put(x, y + 5, z, "minecraft:ochre_froglight")
+    r.ancla(x, y + 6, z, "topos_a_nivel_lodo")
+    for a in range(22, 382, 45):
+        cx, cz = round(x + 24 * math.cos(math.radians(a))), round(z + 19 * math.sin(math.radians(a)))
+        r.put(cx, y, cz, f'minecraft:chest[facing=north]{{LootTable:"{LOOT_T3}"}}')
+    # Huesos: costillas monumentales y cráneo/altar del Pescador Hueco.
+    x, y, z, rx, rz, alto = NIVELES_PROFUNDOS["huesos"]
+    for dz in (-15, -9, -3, 3, 9, 15):
+        for dx in range(-19, 20):
+            altura = max(0, 13 - abs(dx) // 2)
+            if altura > 2:
+                r.put(x + dx, y + altura, z + dz, "minecraft:bone_block[axis=x]")
+        for lado in (-1, 1):
+            r.caja(x + lado * 19, y, z + dz, x + lado * 19, y + 5, z + dz, "minecraft:bone_block")
+    r.caja(x - 6, y, z - 5, x + 6, y + 5, z + 3, "minecraft:bone_block")
+    r.caja(x - 3, y + 1, z - 6, x + 3, y + 3, z - 5, "minecraft:air")
+    r.put(x - 3, y + 4, z - 6, "minecraft:soul_lantern")
+    r.put(x + 3, y + 4, z - 6, "minecraft:soul_lantern")
+    r.ancla(x, y + 1, z + 8, "topos_a_nivel_huesos")
+    for a in range(0, 360, 45):
+        cx, cz = round(x + 22 * math.cos(math.radians(a))), round(z + 18 * math.sin(math.radians(a)))
+        r.put(cx, y, cz, f'minecraft:chest[facing=north]{{LootTable:"{LOOT_T4}"}}')
+    # Cámara: estanque central y mangle gigante que domina la arena.
+    x, y, z, rx, rz, alto = NIVELES_PROFUNDOS["camara"]
+    for dx in range(-11, 12):
+        for dz in range(-9, 10):
+            if (dx / 11) ** 2 + (dz / 9) ** 2 <= 1:
+                r.put(x + dx, y - 1, z + dz, "minecraft:mud")
+                r.put(x + dx, y, z + dz, "minecraft:water")
+    for yy in range(y, y + 23):
+        ancho = 3 if yy < y + 12 else 2
+        r.caja(x - ancho, yy, z - ancho, x + ancho, yy, z + ancho, "minecraft:mangrove_log[axis=y]")
+    for dx, dz in ((-9, -7), (9, -7), (-9, 7), (9, 7)):
+        for bx, by, bz in r.curva([(x, y + 4, z), (x + dx, y + 9, z + dz), (x + 2 * dx, y + 15, z + 2 * dz)]):
+            r.caja(bx - 1, by, bz - 1, bx + 1, by + 1, bz + 1, "minecraft:mangrove_log")
+    for dx in range(-18, 19):
+        for dy in range(0, 7):
+            for dz in range(-16, 17):
+                if (dx / 18) ** 2 + ((dy - 3) / 4) ** 2 + (dz / 16) ** 2 <= 1:
+                    r.put(x + dx, y + 19 + dy, z + dz, "minecraft:mangrove_leaves[persistent=true]")
+    for dx, dz in ((-24, -19), (24, -19), (-24, 19), (24, 19)):
+        r.put(x + dx, y, z + dz, "minecraft:cauldron")
+        r.put(x + dx, y - 1, z + dz, "minecraft:soul_campfire[lit=true]")
+    r.ancla(x, y + 1, z + 14, "topos_a_nivel_camara")
+    for a in range(22, 382, 45):
+        cx, cz = round(x + 27 * math.cos(math.radians(a))), round(z + 22 * math.sin(math.radians(a)))
+        r.put(cx, y, cz, f'minecraft:chest[facing=north]{{LootTable:"{LOOT_T4}"}}')
 
 
 def _hondonada(r):
@@ -215,6 +411,9 @@ def construir():
     _hondonada(r)
     _fronton(r)
     _atrio(r)
+    _galeria_y_alas(r)
+    _cripta(r)
+    _decorar_niveles_profundos(r)
     _r = r
     return r
 

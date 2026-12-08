@@ -132,6 +132,19 @@ def test_herramientas_de_marea():
     assert "marea_espada" in fun("topos_core", "admin/dar/set_marea")
 
 
+def test_lore_corto_en_armaduras_y_herramientas():
+    import re
+    for prefijo in ("cobre", "marea"):
+        for pieza, *_ in G.PIEZAS:
+            lore_item = G.ITEMS[f"{prefijo}_{pieza}"][1]["minecraft:lore"]
+            textos = re.findall(r'text:"([^"]*)"', lore_item)
+            assert len(textos) == 1 and len(textos[0]) <= 38
+        for herramienta in ("espada", "pico"):
+            lore_item = G.ITEMS[f"{prefijo}_{herramienta}"][1]["minecraft:lore"]
+            textos = re.findall(r'text:"([^"]*)"', lore_item)
+            assert len(textos) == 1 and len(textos[0]) <= 28
+
+
 def test_pescadora_en_el_estanque_del_campamento():
     import campamento as CAMP
     x, y, z = CAMP.MUELLE
@@ -190,7 +203,7 @@ def test_marea_viva():
     assert "topos_a_remolino" not in a          # spec: sin anclas
     h = fun("topos_semana2", "marea_viva/abrir_aqui")
     assert "tellraw @a" in h and "Marea viva" in h
-    c = fun("topos_semana2", "marea_viva/almeja/clic")
+    c = fun("topos_semana2", "marea_viva/almeja/abrir")
     assert "scoreboard players add #perlas_total topos" in c
     g = fun("topos_semana2", "marea_viva/gigante/clic")
     assert "topos_mv_g1" in g and "topos_mv_g2" in g  # dos jugadores en menos de 1 s
@@ -201,8 +214,39 @@ def test_marea_viva():
 
 
 def test_marea_viva_doble_en_noche_de_marea():
-    c = fun("topos_semana2", "marea_viva/almeja/clic")
+    c = fun("topos_semana2", "marea_viva/almeja/abrir")
     assert "if score #mn_activa topos matches 1 run scoreboard players add #perlas_total topos" in c
+
+
+def test_marea_viva_doble_de_almejas_y_perlas():
+    poner = fun("topos_semana2", "marea_viva/poner_todo")
+    assert poner.count("marea_viva/almeja/probar") >= 8   # 6 chicas + 2 gigantes con alternativas
+    chica = fun("topos_semana2", "marea_viva/almeja/abrir")
+    gigante = fun("topos_semana2", "marea_viva/gigante/abrir")
+    assert "#perlas_total topos 2" in chica
+    assert "#perlas_total topos 4" in gigante
+
+
+def test_marea_viva_almeja_pide_cuatro_clics_bajo_el_agua():
+    clic = fun("topos_semana2", "marea_viva/almeja/clic")
+    assert "unless block ~ ~1.6 ~ minecraft:water" in clic and "topos_mv_quien" in clic
+    assert "topos_mv_clic" in clic and "matches ..3" in clic
+    assert "random value 1..100" in clic and "matches ..35" in clic
+    assert "marea_viva/almeja/abrir" in clic
+
+
+def test_marea_viva_almeja_se_cierra_y_barra_termina():
+    tick = fun("topos_semana2", "marea_viva/tick")
+    cerrar = fun("topos_semana2", "marea_viva/almeja/cerrar_sola")
+    assert "distance=..6" in tick and "topos_mv_sola" in tick
+    assert "topos_mv_sola=100.." in tick and "marea_viva/almeja/cerrar_sola" in tick
+    assert "scoreboard players set @s topos_mv_clic 0" in cerrar
+    abrir = fun("topos_semana2", "marea_viva/almeja/abrir")
+    assert "scoreboard players add #mv_abiertas topos 1" in abrir
+    calma = fun("topos_semana2", "marea_viva/comprobar_fin")
+    assert "#mv_abiertas topos = #mv_puestas topos" in calma
+    assert "bossbar set topos:mareaviva visible false" in calma
+    assert "abrieron todas las almejas" in calma
 
 
 def test_marea_viva_se_apaga_antes_del_9():
@@ -288,11 +332,75 @@ def test_templo_exterior():
     assert "unless score #dia topos matches 14.. run function topos:templo/reja/cerrar" in d
 
 
+def test_templo_dos_alas_y_cripta():
+    import templo as T
+    assert set(T.ALAS) == {"hundida", "seca"}
+    ah = T.ALAS["hundida"]
+    aseca = T.ALAS["seca"]
+    assert ah[0] < 0 < aseca[0]                    # rutas paralelas a ambos lados
+    assert ah[3] >= 24 and aseca[3] >= 24          # salas grandes, no cajas pequeñas
+    assert T.CRIPTA[2] > ah[1] and T.CRIPTA[2] > aseca[1]  # ambas avanzan hacia la misma Cripta
+    r = T.rejilla()
+    for x, y, z in (T.GALERIA[:3], ah[:3], aseca[:3], T.CRIPTA[:3]):
+        assert r.es_aire(x, y + 1, z), (x, y, z)
+    assert any("topos_a_llave_hundida" in e for e in r.ENT)
+    assert any("topos_a_llave_seca" in e for e in r.ENT)
+    assert any("topos_a_guardian_mohoso" in e for e in r.ENT)
+
+
+def test_templo_llaves_y_guardian_mohoso():
+    carga = fun("topos_semana2", "semana2/load")
+    for score in ("#llave_hundida", "#llave_seca", "#guardian_mohoso"):
+        assert score in carga
+    tick = fun("topos_semana2", "semana2/segundo")
+    assert "templo/llaves/tick" in tick and "templo/guardian/revisar" in tick
+    abrir = fun("topos_semana2", "templo/cripta/abrir")
+    assert "#llave_hundida topos matches 1" in abrir
+    assert "#llave_seca topos matches 1" in abrir
+    assert "minecraft:air replace minecraft:barrier" in abrir
+    invocar = fun("topos_semana2", "templo/guardian/invocar")
+    assert "El Guardián Mohoso" in invocar and "max_health" in invocar
+    completar = fun("topos_semana2", "templo/guardian/completar")
+    assert "#guardian_mohoso topos 2" in completar
+    assert "minecraft:air replace minecraft:barrier" in completar
+
+
+def test_templo_niveles_profundos_y_camara():
+    import templo as T
+    assert list(T.NIVELES_PROFUNDOS) == ["raices", "lodo", "huesos", "camara"]
+    pisos = [T.NIVELES_PROFUNDOS[n][1] for n in T.NIVELES_PROFUNDOS]
+    assert pisos == sorted(pisos, reverse=True) and len(set(pisos)) == 4
+    for nombre, (x, y, z, rx, rz, alto) in T.NIVELES_PROFUNDOS.items():
+        assert rx >= 27 and rz >= 22 and alto >= 24, nombre
+        assert T.CAJA[0] <= x - rx and x + rx <= T.CAJA[3]
+        assert T.CAJA[1] <= y and y + alto <= T.CAJA[4]
+        assert T.CAJA[2] <= z - rz and z + rz <= T.CAJA[5]
+    r = T.rejilla()
+    for nombre, (x, y, z, *_resto) in T.NIVELES_PROFUNDOS.items():
+        assert any(r.es_aire(x + dx, y + 1, z + dz) for dx in range(-20, 21) for dz in range(-20, 21)), nombre
+        assert any(f"topos_a_nivel_{nombre}" in e for e in r.ENT), nombre
+
+
+def test_templo_cofres_progresivos_con_perlas():
+    import templo as T
+    pasos = "\n".join(c for paso in T.pasos() for c in paso)
+    for nivel in range(1, 5):
+        assert pasos.count(f'LootTable:"topos:templo/t{nivel}"') >= 4
+        tabla = archivo("topos_semana2", f"data/topos/loot_table/templo/t{nivel}.json")
+        if nivel >= 2:
+            assert "perla_abisal" in tabla
+    assert 'minecraft:netherite_scrap' in archivo("topos_semana2", "data/topos/loot_table/templo/t4.json")
+
+
 def test_templo_sin_fugas():
     import subprocess
     r = subprocess.run([sys.executable, "herramientas/validar_templo.py"], capture_output=True, text=True)
     assert "fugas bajo tierra: 0" in r.stdout, r.stdout + r.stderr
     assert "Atrio alcanzable: si  reja alcanzable: si" in r.stdout, r.stdout
+    for zona in ("Galeria", "Ala Hundida", "Ala Seca", "Cripta"):
+        assert f"{zona} alcanzable: si" in r.stdout, r.stdout
+    for zona in ("raices", "lodo", "huesos", "camara"):
+        assert f"Nivel {zona} alcanzable: si" in r.stdout, r.stdout
 
 
 def test_templo_reintenta_si_no_esta_cargado():

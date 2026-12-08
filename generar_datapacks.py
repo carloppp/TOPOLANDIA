@@ -16,7 +16,7 @@ import sys
 import zipfile
 
 FORMATO = 121
-VERSION = "0.10.15"
+VERSION = "0.10.18"
 
 PACKS = {}
 
@@ -155,8 +155,7 @@ SETS = {
         "durabilidad": [470, 680, 640, 555],
         "trim": '{material:"minecraft:copper",pattern:"minecraft:bolt"}',
         "repara": "minecraft:copper_block",
-        "bonus": "Set completo: Prisa I y +2 corazones",
-        "extra": "Cada pieza: inmune a los rayos",
+        "bonus": "Prisa I · +2♥ · Antirrayos",
         "precio": [3, 6, 5, 3],
     },
     # Semana 2 (v0.10.3). Precio en Núcleos de Mar (5 Perlas cada uno): 20 = 100 Perlas por set (spec: Marea viva)
@@ -166,8 +165,7 @@ SETS = {
         "durabilidad": [520, 760, 710, 615],
         "trim": '{material:"minecraft:diamond",pattern:"minecraft:tide"}',
         "repara": "minecraft:prismarine_crystals",
-        "bonus": "Set completo: Respiración, Gracia del delfín y +4 corazones",
-        "extra": "Cada pieza: inmune a los rayos",
+        "bonus": "Respiración · Delfín · +4♥",
         "precio": [4, 7, 5, 4],
     },
 }
@@ -183,7 +181,7 @@ def armor_item(set_id, idx):
                     f'operation:"add_value",slot:"{slot}"}}')
     comps = {
         "minecraft:item_name": txt(f"{nombre} {s['nombre']}", s["color"]),
-        "minecraft:lore": lore((s["bonus"], "gray"), (s["extra"], "gray"), ("Armadura de TOPOS", "dark_aqua")),
+        "minecraft:lore": lore((s["bonus"], "gray")),
         "minecraft:custom_data": f'{{topos_set:"{set_id}",topos_pieza:"{pieza}"}}',
         "minecraft:attribute_modifiers": "[" + ",".join(mods) + "]",
         "minecraft:max_damage": str(s["durabilidad"][idx]),
@@ -208,16 +206,16 @@ def _mod(tipo, val, mid):
 HERRAMIENTAS_COBRE = {
     # clave: (base netherita, nombre, daño extra, velocidad de ataque, lore, precio en núcleos)
     "espada": ("sword", "Espada de Cobre Cargado", 9, -2.4,
-               "Daño 10 (netherita: 8)", 6),
+               "10 de daño", 6),
     "pico": ("pickaxe", "Pico de Cobre Cargado", 6, -2.8,
-             "Pica más rápido que la netherita", 5),
+             "Minería rápida", 5),
 }
 
 
 # Semana 2 (v0.10.15): se forjan con Núcleos de Mar y la misma herramienta de Cobre Cargado
 HERRAMIENTAS_MAREA = {
-    "espada": ("sword", "Espada de Marea", 10, -2.4, "Daño 11 (netherita: 8)", 6),
-    "pico": ("pickaxe", "Pico de Marea", 6, -2.8, "Pica todavía más rápido, también bajo el agua", 5),
+    "espada": ("sword", "Espada de Marea", 10, -2.4, "11 de daño", 6),
+    "pico": ("pickaxe", "Pico de Marea", 6, -2.8, "Minería rápida bajo el agua", 5),
 }
 HERRAMIENTAS = {"cobre": (HERRAMIENTAS_COBRE, "2500", 12), "marea": (HERRAMIENTAS_MAREA, "3000", 14)}
 
@@ -231,7 +229,7 @@ def herramienta(set_, clave):
         mods.append(_mod("submerged_mining_speed", 0.8, "topos_marea_pico"))
     comps = {
         "minecraft:item_name": txt(nombre, SETS[set_]["color"]),
-        "minecraft:lore": lore((linea, "gray"), ("Herramienta de TOPOS", "dark_aqua")),
+        "minecraft:lore": lore((linea, "gray")),
         "minecraft:custom_data": f'{{topos_herramienta:"{set_}_{clave}"}}',
         "minecraft:attribute_modifiers": "[" + ",".join(mods) + "]",
         "minecraft:max_damage": durabilidad,
@@ -3422,7 +3420,8 @@ fn(S2, "marea_noche/llevar", [
 ])
 
 # --- Marea viva (v0.10.6; v0.10.11 sin anclas, como pide el spec): el farmeo de Perlas. Cada noche desde el
-# día 9 se abre un remolino en agua honda a 24-64 bloques de un jugador al azar; en el fondo hay 3 almejas (1 Perla) y 1 gigante (2 Perlas, dos jugadores a la vez). Doble en la Noche
+# día 9 se abre un remolino en agua honda a 24-64 bloques de un jugador al azar; en el fondo hay 6 almejas
+# (2 Perlas, cuatro clics bajo el agua) y 2 gigantes (4 Perlas, dos jugadores a la vez). Doble en la Noche
 # de Marea. Espejo del grupo: cada Perla que se abre le llega a cada jugador (también a los desconectados al volver).
 tag_fn(S2, "minecraft", "tick", ["topos:marea_viva/tick"])
 js(S2, "data/topos/tags/block/mv_pasable.json", {"values": [f"minecraft:{b}" for b in (
@@ -3431,6 +3430,8 @@ S2_LOAD += [
     "scoreboard objectives add topos_perlas dummy",
     "execute unless score #mv_buscar topos matches 0.. run scoreboard players set #mv_buscar topos 0",
     "scoreboard objectives add topos_mv_id dummy",
+    "scoreboard objectives add topos_mv_clic dummy",
+    "scoreboard objectives add topos_mv_sola dummy",
     "execute unless score #mv_id topos matches 0.. run scoreboard players set #mv_id topos 0",
     "execute unless score #perlas_total topos matches 0.. run scoreboard players set #perlas_total topos 0",
     'bossbar add topos:mareaviva {text:"Marea viva"}',
@@ -3510,6 +3511,7 @@ fn(S2, "marea_viva/abrir_aqui", [
     "scoreboard players set #mv_activa topos 1",
     "scoreboard players set #mv_marea topos 0",
     "scoreboard players set #mv_puestas topos 0",
+    "scoreboard players set #mv_abiertas topos 0",
     "function topos:marea_viva/poner_todo",
     'tellraw @a [{text:"🌊 ¡Marea viva! ",color:"dark_aqua",bold:true},{text:"Se abrió un remolino en X ",color:"aqua"},'
     '{score:{name:"#mv_x",objective:"topos"},color:"gold"},{text:"  Z ",color:"aqua"},{score:{name:"#mv_z",objective:"topos"},color:"gold"},'
@@ -3520,16 +3522,21 @@ fn(S2, "marea_viva/abrir_aqui", [
     "function topos:marea_viva/barra",
 ])
 fn(S2, "marea_viva/poner_todo", [
-    "# 3 almejas y 1 gigante alrededor del ancla; cada una prueba hasta 2 lugares",
+    "# 6 almejas y 2 gigantes alrededor del remolino, con puntos alternativos si el fondo falla",
     "execute positioned ~4 ~ ~1 run function topos:marea_viva/almeja/probar",
     "execute positioned ~-3 ~ ~4 run function topos:marea_viva/almeja/probar",
     "execute positioned ~-2 ~ ~-5 run function topos:marea_viva/almeja/probar",
-    "execute if score #mv_puestas topos matches ..2 positioned ~6 ~ ~-3 run function topos:marea_viva/almeja/probar",
-    "execute if score #mv_puestas topos matches ..2 positioned ~-6 ~ ~ run function topos:marea_viva/almeja/probar",
+    "execute positioned ~6 ~ ~-3 run function topos:marea_viva/almeja/probar",
+    "execute positioned ~-6 ~ ~ run function topos:marea_viva/almeja/probar",
+    "execute positioned ~1 ~ ~7 run function topos:marea_viva/almeja/probar",
+    "execute if score #mv_puestas topos matches ..5 positioned ~-7 ~ ~-4 run function topos:marea_viva/almeja/probar",
+    "execute if score #mv_puestas topos matches ..5 positioned ~7 ~ ~4 run function topos:marea_viva/almeja/probar",
     "scoreboard players set #mv_gigante topos 1",
     "scoreboard players set #mv_prof topos 0",
-    "function topos:marea_viva/fondo",
-    "execute unless score #mv_gigante topos matches 2 positioned ~2 ~ ~-2 run function topos:marea_viva/almeja/probar_gigante",
+    "execute positioned ~9 ~ ~-1 run function topos:marea_viva/fondo",
+    "execute positioned ~-9 ~ ~2 run function topos:marea_viva/almeja/probar_gigante",
+    "execute if score #mv_puestas topos matches ..7 positioned ~2 ~ ~-9 run function topos:marea_viva/almeja/probar_gigante",
+    "execute if score #mv_puestas topos matches ..7 positioned ~-2 ~ ~9 run function topos:marea_viva/almeja/probar_gigante",
     "scoreboard players set #mv_gigante topos 0",
     "# Peligro: ahogados rondando el remolino (más en la Noche de Marea)",
     "execute store result score #n topos if entity @e[type=minecraft:drowned,tag=topos_mv_mob]",
@@ -3562,6 +3569,8 @@ fn(S2, "marea_viva/almeja/poner", [
     "execute align xz positioned ~0.5 ~ ~0.5 run " + _DISPLAY.format(color=4176815, s=1.4),
     'execute align xz positioned ~0.5 ~ ~0.5 run summon minecraft:interaction ~ ~ ~ {width:1.2f,height:1.2f,response:1b,Tags:["topos_mv_almeja","topos_mv_chica"]}',
     "scoreboard players operation @e[tag=topos_mv_almeja,distance=..1.5] topos_mv_id = #mv_id topos",
+    "scoreboard players set @e[type=minecraft:interaction,tag=topos_mv_chica,distance=..1.5] topos_mv_clic 0",
+    "scoreboard players set @e[type=minecraft:interaction,tag=topos_mv_chica,distance=..1.5] topos_mv_sola 0",
     "scoreboard players add #mv_puestas topos 1",
     "particle minecraft:bubble_column_up ~ ~ ~ 0.3 0.6 0.3 0.05 20",
 ])
@@ -3570,6 +3579,7 @@ fn(S2, "marea_viva/gigante/poner", [
     "execute align xz positioned ~0.5 ~ ~0.5 run " + _DISPLAY.format(color=16766720, s=2.6),
     'execute align xz positioned ~0.5 ~ ~0.5 run summon minecraft:interaction ~ ~ ~ {width:2f,height:1.8f,response:1b,Tags:["topos_mv_almeja","topos_mv_gigante"]}',
     "scoreboard players operation @e[tag=topos_mv_almeja,distance=..1.5] topos_mv_id = #mv_id topos",
+    "scoreboard players add #mv_puestas topos 1",
 ])
 fn(S2, "marea_viva/ahogados", [
     'summon minecraft:drowned ~3 ~-2 ~3 {Tags:["topos_visto","topos_mv_mob"]}',
@@ -3589,6 +3599,11 @@ fn(S2, "marea_viva/tick", [
     "execute as @e[tag=topos_mv_almeja] unless score @s topos_mv_id = #mv_id topos run kill @s",
     "execute as @e[type=minecraft:interaction,tag=topos_mv_chica] if data entity @s interaction run function topos:marea_viva/almeja/clic",
     "execute as @e[type=minecraft:interaction,tag=topos_mv_gigante] if data entity @s interaction run function topos:marea_viva/gigante/clic",
+    "execute as @e[type=minecraft:interaction,tag=topos_mv_chica] at @s run tag @s add topos_mv_sola",
+    "execute as @e[type=minecraft:interaction,tag=topos_mv_chica] at @s if entity @a[distance=..6] run tag @s remove topos_mv_sola",
+    "execute as @e[type=minecraft:interaction,tag=topos_mv_chica,tag=topos_mv_sola] run scoreboard players add @s topos_mv_sola 1",
+    "execute as @e[type=minecraft:interaction,tag=topos_mv_chica,tag=!topos_mv_sola] run scoreboard players set @s topos_mv_sola 0",
+    "execute as @e[type=minecraft:interaction,tag=topos_mv_chica,scores={topos_mv_sola=100..}] run function topos:marea_viva/almeja/cerrar_sola",
 ])
 _SUMAR = ["scoreboard players add #perlas_total topos {n}",
           "scoreboard players add #mv_marea topos {n}",
@@ -3599,13 +3614,36 @@ _SUMAR = ["scoreboard players add #perlas_total topos {n}",
 fn(S2, "marea_viva/almeja/clic", [
     "tag @a remove topos_mv_quien",
     "execute on target run tag @s add topos_mv_quien",
-    *[l.format(n=1, n2=2) for l in _SUMAR],
+    "data remove entity @s interaction",
+    'execute as @a[tag=topos_mv_quien,limit=1] at @s unless block ~ ~1.6 ~ minecraft:water run title @s actionbar {text:"Tienes que sumergirte para abrir la almeja.",color:"aqua"}',
+    "execute as @a[tag=topos_mv_quien,limit=1] at @s unless block ~ ~1.6 ~ minecraft:water run return 0",
+    "scoreboard players add @s topos_mv_clic 1",
+    "execute store result score #r topos run random value 1..100",
+    "execute if score #r topos matches ..35 at @s run summon minecraft:drowned ~2 ~ ~ {Tags:[\"topos_visto\",\"topos_mv_mob\"]}",
+    "execute if score @s topos_mv_clic matches ..3 run return run function topos:marea_viva/almeja/progreso",
+    "function topos:marea_viva/almeja/abrir",
+])
+fn(S2, "marea_viva/almeja/progreso", [
+    'execute as @a[tag=topos_mv_quien,limit=1] at @s run title @s actionbar [{text:"Almeja: ",color:"dark_aqua"},{score:{name:"@e[type=minecraft:interaction,tag=topos_mv_chica,sort=nearest,limit=1]",objective:"topos_mv_clic"},color:"gold"},{text:"/4",color:"aqua"}]',
+    "execute at @s run playsound minecraft:block.wood.hit master @a[distance=..12] ~ ~ ~ 0.5 0.8",
+    "execute at @s run particle minecraft:bubble_pop ~ ~0.5 ~ 0.25 0.25 0.25 0.02 12",
+])
+fn(S2, "marea_viva/almeja/cerrar_sola", [
+    "scoreboard players set @s topos_mv_clic 0",
+    "scoreboard players set @s topos_mv_sola 0",
+    "tag @s remove topos_mv_sola",
+    "execute at @s run particle minecraft:bubble_pop ~ ~0.5 ~ 0.3 0.2 0.3 0.02 16",
+])
+fn(S2, "marea_viva/almeja/abrir", [
+    *[l.format(n=2, n2=4) for l in _SUMAR],
     'tellraw @a [{selector:"@a[tag=topos_mv_quien,limit=1]",color:"aqua"},{text:" abrió una almeja: +",color:"dark_aqua"},'
     '{score:{name:"#mv_gana",objective:"topos"},color:"gold"},{text:" Perla para todos",color:"dark_aqua"}]',
     "execute at @s run playsound minecraft:entity.player.levelup master @a[distance=..24] ~ ~ ~ 0.6 1.6",
     "execute at @s run particle minecraft:glow ~ ~0.6 ~ 0.4 0.4 0.4 0 30",
     "execute at @s run kill @e[type=minecraft:item_display,tag=topos_mv_display,distance=..0.8]",
+    "scoreboard players add #mv_abiertas topos 1",
     "function topos:marea_viva/barra",
+    "function topos:marea_viva/comprobar_fin",
     "kill @s",
 ])
 fn(S2, "marea_viva/gigante/clic", [
@@ -3625,7 +3663,7 @@ fn(S2, "marea_viva/gigante/clic", [
     'title @a[tag=topos_mv_quien] actionbar {text:"Es muy pesada: ¡que otro le dé clic al mismo tiempo!",color:"gold"}',
 ])
 fn(S2, "marea_viva/gigante/abrir", [
-    *[l.format(n=2, n2=4) for l in _SUMAR],
+    *[l.format(n=4, n2=8) for l in _SUMAR],
     'tellraw @a [{selector:"@a[tag=topos_mv_g1,limit=1]",color:"aqua"},{text:" y ",color:"dark_aqua"},{selector:"@a[tag=topos_mv_g2,limit=1]",color:"aqua"},'
     '{text:" abrieron la almeja gigante: +",color:"dark_aqua"},{score:{name:"#mv_gana",objective:"topos"},color:"gold"},{text:" Perlas para todos",color:"dark_aqua"}]',
     "execute at @s run playsound minecraft:ui.toast.challenge_complete master @a[distance=..24] ~ ~ ~ 0.8 1.2",
@@ -3633,8 +3671,17 @@ fn(S2, "marea_viva/gigante/abrir", [
     "execute at @s run kill @e[type=minecraft:item_display,tag=topos_mv_display,distance=..0.8]",
     "tag @a remove topos_mv_g1",
     "tag @a remove topos_mv_g2",
+    "scoreboard players add #mv_abiertas topos 1",
     "function topos:marea_viva/barra",
+    "function topos:marea_viva/comprobar_fin",
     "kill @s",
+])
+fn(S2, "marea_viva/comprobar_fin", [
+    "execute unless score #mv_abiertas topos = #mv_puestas topos run return 0",
+    "scoreboard players set #mv_activa topos 0",
+    "bossbar set topos:mareaviva visible false",
+    "kill @e[type=minecraft:marker,tag=topos_mv_elegido]",
+    'tellraw @a {text:"La Marea viva se calmó: abrieron todas las almejas.",color:"dark_aqua",italic:true}',
 ])
 fn(S2, "marea_viva/barra", [
     'bossbar set topos:mareaviva name [{text:"Marea viva: ",color:"dark_aqua"},{score:{name:"#mv_marea",objective:"topos"},color:"gold"},{text:" Perlas",color:"dark_aqua"}]',
@@ -4019,6 +4066,7 @@ obra("templo", TP.pasos(), TP.CAJA, "topos_templo_origen", S2, al_terminar=[
     _EN_T + "forceload add ~ ~",
     "scoreboard players set #marea_ap topos -1",
     "scoreboard players set #reja_ap topos -1",
+    "function topos:templo/reiniciar",
 ], costura=_costura_eliptica((-24, 0, -24, 24, 0, 22), margen=8), arbol="minecraft:mangrove", titulo="El Templo Ahogado")
 _cab = [f"execute unless entity {TEMPLO_ORIG} run return 0"]
 fn(S2, "templo/marea/aplicar", _cab + [
@@ -4065,7 +4113,108 @@ S2_SEGUNDO += [
     "execute unless score #dia topos matches 14.. unless score #reja_ap topos matches 0 run function topos:templo/reja/cerrar",
 ]
 S2_LOAD += ["execute unless score #marea_ap topos matches -1.. run scoreboard players set #marea_ap topos -1",
-            "execute unless score #reja_ap topos matches -1.. run scoreboard players set #reja_ap topos -1"]
+            "execute unless score #reja_ap topos matches -1.. run scoreboard players set #reja_ap topos -1",
+            "execute unless score #llave_hundida topos matches 0.. run scoreboard players set #llave_hundida topos 0",
+            "execute unless score #llave_seca topos matches 0.. run scoreboard players set #llave_seca topos 0",
+            "execute unless score #guardian_mohoso topos matches 0.. run scoreboard players set #guardian_mohoso topos 0",
+            'bossbar add topos:guardian_mohoso {text:"El Guardián Mohoso",color:"dark_green"}',
+            "bossbar set topos:guardian_mohoso color green",
+            "bossbar set topos:guardian_mohoso max 240",
+            "bossbar set topos:guardian_mohoso visible false"]
+
+# --- Alas obligatorias y Guardián Mohoso ---------------------------------------------------------------
+_ANC_LLAVE_H = "@e[type=minecraft:marker,tag=topos_a_llave_hundida,limit=1]"
+_ANC_LLAVE_S = "@e[type=minecraft:marker,tag=topos_a_llave_seca,limit=1]"
+_ANC_GUARDIAN = "@e[type=minecraft:marker,tag=topos_a_guardian_mohoso,limit=1]"
+
+
+def _fill_rel(caja, bloque, reemplazo=None):
+    x1, y1, z1, x2, y2, z2 = caja
+    s = f"fill ~{x1} ~{y1} ~{z1} ~{x2} ~{y2} ~{z2} {bloque}"
+    return s + (f" replace {reemplazo}" if reemplazo else "")
+
+
+fn(S2, "templo/llaves/rearmar", [
+    "kill @e[tag=topos_llave_templo]",
+    f'execute at {_ANC_LLAVE_H} run summon minecraft:item_display ~ ~ ~ {{item:{{id:"minecraft:oxidized_copper",count:1}},Glowing:1b,glow_color_override:3178250,transformation:{{scale:[0.45f,0.9f,0.2f]}},Tags:["topos_llave_templo","topos_llave_h_display"]}}',
+    f'execute at {_ANC_LLAVE_H} run summon minecraft:interaction ~ ~ ~ {{width:1.2f,height:1.6f,response:1b,Tags:["topos_llave_templo","topos_llave_h"]}}',
+    f'execute at {_ANC_LLAVE_S} run summon minecraft:item_display ~ ~ ~ {{item:{{id:"minecraft:oxidized_copper",count:1}},Glowing:1b,glow_color_override:3178250,transformation:{{scale:[0.45f,0.9f,0.2f]}},Tags:["topos_llave_templo","topos_llave_s_display"]}}',
+    f'execute at {_ANC_LLAVE_S} run summon minecraft:interaction ~ ~ ~ {{width:1.2f,height:1.6f,response:1b,Tags:["topos_llave_templo","topos_llave_s"]}}',
+])
+fn(S2, "templo/llaves/tick", [
+    "execute as @e[type=minecraft:interaction,tag=topos_llave_h] if data entity @s interaction run function topos:templo/llaves/recoger_hundida",
+    "execute as @e[type=minecraft:interaction,tag=topos_llave_s] if data entity @s interaction run function topos:templo/llaves/recoger_seca",
+])
+for _lado, _score, _tag, _nombre in (
+        ("hundida", "#llave_hundida", "h", "Ala Hundida"),
+        ("seca", "#llave_seca", "s", "Ala Seca")):
+    fn(S2, f"templo/llaves/recoger_{_lado}", [
+        "tag @a remove topos_llave_quien",
+        "execute on target run tag @s add topos_llave_quien",
+        "data remove entity @s interaction",
+        f"scoreboard players set {_score} topos 1",
+        f"execute at @s run kill @e[tag=topos_llave_{_tag}_display,distance=..2]",
+        'title @a[tag=topos_llave_quien] title {text:"Mitad de la llave",color:"dark_aqua"}',
+        f'title @a[tag=topos_llave_quien] subtitle {{text:"Recuperada en el {_nombre}",color:"green"}}',
+        "playsound minecraft:block.vault.open_shutter master @a[tag=topos_llave_quien] ~ ~ ~ 1 0.8",
+        "function topos:templo/cripta/abrir",
+        "kill @s",
+    ])
+fn(S2, "templo/cripta/abrir", [
+    "execute unless score #llave_hundida topos matches 1 run return 0",
+    "execute unless score #llave_seca topos matches 1 run return 0",
+] + [_EN_T + _fill_rel(c, "minecraft:air", "minecraft:barrier") for c in TP.SELLOS_CRIPTA] + [
+    'title @a title {text:"La llave está completa",color:"dark_aqua"}',
+    'title @a subtitle {text:"La Cripta del Guardián se abrió",color:"green"}',
+    _EN_T + "playsound minecraft:block.vault.open_shutter master @a[distance=..160] ~ ~ ~ 2 0.6",
+])
+fn(S2, "templo/guardian/revisar", [
+    "execute unless score #llave_hundida topos matches 1 run return 0",
+    "execute unless score #llave_seca topos matches 1 run return 0",
+    "execute if score #guardian_mohoso topos matches 0 at " + _ANC_GUARDIAN + " if entity @a[distance=..12,gamemode=!spectator] run function topos:templo/guardian/invocar",
+    "execute if score #guardian_mohoso topos matches 1 unless entity @e[tag=topos_guardian_mohoso] run function topos:templo/guardian/completar",
+    "execute if entity @e[tag=topos_guardian_mohoso] run function topos:templo/guardian/barra",
+])
+fn(S2, "templo/guardian/invocar", [
+    "scoreboard players set #guardian_mohoso topos 1",
+    f'execute at {_ANC_GUARDIAN} run summon minecraft:zombie ~ ~ ~ {{CustomName:' + txt("El Guardián Mohoso", "dark_green", bold=True)
+    + ',CustomNameVisible:1b,PersistenceRequired:1b,CanPickUpLoot:0b,Tags:["topos_visto","topos_jefe","topos_s2_jefe","topos_guardian_mohoso"],'
+    'equipment:{mainhand:{id:"minecraft:chain",count:1},head:{id:"minecraft:moss_block",count:1},chest:{id:"minecraft:chainmail_chestplate",count:1}},'
+    'drop_chances:{mainhand:0.0f,head:0.0f,chest:0.0f},attributes:[{id:"minecraft:max_health",base:240},{id:"minecraft:scale",base:1.8},'
+    '{id:"minecraft:attack_damage",base:13},{id:"minecraft:armor",base:14},{id:"minecraft:knockback_resistance",base:0.85},'
+    '{id:"minecraft:follow_range",base:48},{id:"minecraft:movement_speed",base:0.24}],Health:240f}',
+    "team join topos_foco @e[tag=topos_guardian_mohoso]",
+    "bossbar set topos:guardian_mohoso visible true",
+    'title @a[distance=..48] title {text:"El Guardián Mohoso",color:"dark_green",bold:true}',
+    "playsound minecraft:entity.elder_guardian.curse hostile @a[distance=..64] ~ ~ ~ 1.5 0.6",
+])
+fn(S2, "templo/guardian/barra", [
+    "execute store result bossbar topos:guardian_mohoso value run data get entity @e[tag=topos_guardian_mohoso,limit=1] Health",
+    "execute at @e[tag=topos_guardian_mohoso,limit=1] run bossbar set topos:guardian_mohoso players @a[distance=..56]",
+])
+fn(S2, "templo/guardian/completar", [
+    "execute if score #guardian_mohoso topos matches 2 run return 0",
+    "scoreboard players set #guardian_mohoso topos 2",
+    "bossbar set topos:guardian_mohoso visible false",
+    _EN_T + _fill_rel(TP.SELLO_GUARDIAN, "minecraft:air", "minecraft:barrier"),
+    f"execute at {_ANC_GUARDIAN} run summon minecraft:experience_orb ~ ~1 ~ {{Value:100}}",
+    'title @a title {text:"Guardián derrotado",color:"green"}',
+    'title @a subtitle {text:"El camino hacia las profundidades está abierto",color:"dark_aqua"}',
+])
+fn(S2, "templo/reiniciar", [
+    "kill @e[tag=topos_guardian_mohoso]",
+    "bossbar set topos:guardian_mohoso visible false",
+    "scoreboard players set #llave_hundida topos 0",
+    "scoreboard players set #llave_seca topos 0",
+    "scoreboard players set #guardian_mohoso topos 0",
+] + [_EN_T + _fill_rel(c, "minecraft:barrier") for c in TP.SELLOS_CRIPTA] + [
+    _EN_T + _fill_rel(TP.SELLO_GUARDIAN, "minecraft:barrier"),
+    "function topos:templo/llaves/rearmar",
+])
+fn(S2, "admin/templo/reiniciar", ["function topos:templo/reiniciar", msg("@s", "Templo rearmado: llaves, Cripta y Guardián.", "green")])
+fn(S2, "admin/templo/guardian", ["function topos:templo/guardian/invocar"])
+fn(S2, "admin/templo/guardian_limpiar", ["kill @e[tag=topos_guardian_mohoso]", "function topos:templo/guardian/completar"])
+S2_SEGUNDO += ["function topos:templo/llaves/tick", "function topos:templo/guardian/revisar"]
 # Botín T1 del Atrio (cofres entre raíces, bajo el agua)
 js(S2, f"data/topos/loot_table/templo/t1.json", {"type": "minecraft:chest", "pools": [
     {"rolls": {"type": "minecraft:uniform", "min": 4, "max": 6}, "entries": [
@@ -4075,6 +4224,30 @@ js(S2, f"data/topos/loot_table/templo/t1.json", {"type": "minecraft:chest", "poo
     {"rolls": 1, "entries": [VACIO(60), it("minecraft:nautilus_shell", 20),
                              {"type": "minecraft:item", "name": "minecraft:potion", "weight": 20,
                               "modifier": {"type": "minecraft:set_potion", "id": "minecraft:water_breathing"}}]},
+]})
+js(S2, "data/topos/loot_table/templo/t2.json", {"type": "minecraft:chest", "pools": [
+    {"rolls": {"type": "minecraft:uniform", "min": 4, "max": 6}, "entries": [
+        it("minecraft:iron_ingot", 18, 3, 8), it("minecraft:gold_ingot", 15, 2, 6),
+        it("minecraft:experience_bottle", 14, 3, 8), it("minecraft:diamond", 5, 1, 2),
+        it("minecraft:golden_carrot", 12, 3, 7), custom("perla_abisal", 10, "#3FB8AF", "Perla Abisal")]},
+    {"rolls": 1, "entries": [VACIO(55), {"type": "minecraft:item", "name": "minecraft:potion", "weight": 45,
+                                          "modifier": {"type": "minecraft:set_potion", "id": "minecraft:water_breathing"}}]},
+]})
+js(S2, "data/topos/loot_table/templo/t3.json", {"type": "minecraft:chest", "pools": [
+    {"rolls": {"type": "minecraft:uniform", "min": 5, "max": 7}, "entries": [
+        it("minecraft:gold_ingot", 15, 3, 8), it("minecraft:diamond", 10, 1, 3),
+        it("minecraft:experience_bottle", 15, 5, 12), it("minecraft:golden_apple", 7, 1, 2),
+        it("minecraft:ender_pearl", 8, 2, 5), custom("perla_abisal", 18, "#3FB8AF", "Perla Abisal")]},
+    {"rolls": 1, "entries": [VACIO(45), {"type": "minecraft:item", "name": "minecraft:potion", "weight": 55,
+                                          "modifier": {"type": "minecraft:set_potion", "id": "minecraft:strong_healing"}}]},
+]})
+js(S2, "data/topos/loot_table/templo/t4.json", {"type": "minecraft:chest", "pools": [
+    {"rolls": {"type": "minecraft:uniform", "min": 5, "max": 8}, "entries": [
+        it("minecraft:diamond", 13, 1, 4), it("minecraft:netherite_scrap", 4, 1, 1),
+        it("minecraft:experience_bottle", 15, 8, 18), it("minecraft:enchanted_golden_apple", 2, 1, 1),
+        it("minecraft:golden_apple", 8, 1, 3), custom("perla_abisal", 25, "#3FB8AF", "Perla Abisal")]},
+    {"rolls": 1, "entries": [VACIO(35), {"type": "minecraft:item", "name": "minecraft:potion", "weight": 65,
+                                          "modifier": {"type": "minecraft:set_potion", "id": "minecraft:long_strength"}}]},
 ]})
 
 

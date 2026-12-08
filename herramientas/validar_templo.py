@@ -1,4 +1,4 @@
-"""Revisa el Templo (Subida 1): aire o agua de la obra que toca terreno natural bajo tierra (fugas)."""
+"""Revisa el Templo: fugas y recorrido desde la entrada hasta las dos alas y la Cripta."""
 import os
 import sys
 
@@ -25,6 +25,9 @@ from collections import deque  # noqa: E402
 
 hueco_o_paso = hueco | np.vectorize(lambda n: "ladder" in n or "kelp" in n or "roots" in n and "mangrove_roots" not in n)(
     np.array(r.PAL, dtype=object))[W]
+# Para validar el recorrido final, los sellos de progreso se consideran abiertos.
+for x1, y1, z1, x2, y2, z2 in T.SELLOS_CRIPTA + [T.SELLO_GUARDIAN]:
+    hueco_o_paso[x1 + r.OX:x2 + r.OX + 1, y1 + r.OY:y2 + r.OY + 1, z1 + r.OZ:z2 + r.OZ + 1] = True
 ini = (0 + r.OX, T.HOND_FONDO + r.OY, 7 + r.OZ)
 vis = np.zeros(W.shape, dtype=bool)
 vis[ini] = True
@@ -39,3 +42,17 @@ while q:
 atrio = vis[T.A_CX + r.OX, T.A_PISO + 1 + r.OY, T.A_CZ + 6 + r.OZ]
 reja = vis[0 + r.OX, T.A_PISO + 1 + r.OY, T.REJA_Z - 1 + r.OZ]
 print("Atrio alcanzable:", "si" if atrio else "NO", " reja alcanzable:", "si" if reja else "NO")
+zonas = {
+    "Galeria": T.GALERIA[:3],
+    "Ala Hundida": T.ALAS["hundida"][:3],
+    "Ala Seca": T.ALAS["seca"][:3],
+    "Cripta": T.CRIPTA[:3],
+}
+for nombre, (x, y, z) in zonas.items():
+    ok = vis[x + r.OX, y + 1 + r.OY, z + r.OZ]
+    print(f"{nombre} alcanzable:", "si" if ok else "NO")
+for nombre, (x, y, z, *_resto) in T.NIVELES_PROFUNDOS.items():
+    puntos = [vis[x + dx + r.OX, y + 1 + r.OY, z + dz + r.OZ]
+              for dx in range(-20, 21) for dz in range(-20, 21)
+              if 0 <= x + dx + r.OX < W.shape[0] and 0 <= z + dz + r.OZ < W.shape[2]]
+    print(f"Nivel {nombre} alcanzable:", "si" if any(puntos) else "NO")
