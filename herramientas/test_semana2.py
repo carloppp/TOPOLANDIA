@@ -75,12 +75,14 @@ def test_modificadores_s2():
 
 
 def test_perlas():
-    g = archivo("topos_semana2", "data/minecraft/loot_table/entities/guardian.json")
-    assert "perla_abisal" in g and "0.05" in g and "killed_by_player" in g
-    e = archivo("topos_semana2", "data/topos/loot_table/entidades/ahogado_elite.json")
-    assert "perla_abisal" in e
-    assert "#monumento_x" in fun("topos_core", "admin/monumento/aqui")
+    # Spec (cambio de Carlo, 8 dic): las Perlas solo salen de la Marea viva; nada de guardianes,
+    # monumentos ni ahogados élite.
     assert "perla_abisal" in G.ITEMS
+    for pack, files in G.PACKS.items():
+        assert "data/minecraft/loot_table/entities/guardian.json" not in files, pack
+        assert not any("ahogado_elite" in p or "monumento" in p for p in files), pack
+    assert "monumento" not in fun("topos_core", "npc/cartografo/libro/9")
+    assert "Marea viva" in fun("topos_core", "npc/cartografo/libro/9")
 
 
 def main():

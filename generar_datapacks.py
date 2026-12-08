@@ -91,8 +91,8 @@ item("nucleo", "minecraft:structure_block", {
 item("perla_abisal", "minecraft:structure_void", {
     "minecraft:item_model": '"minecraft:heart_of_the_sea"',
     "minecraft:item_name": txt("Perla Abisal", "#3FB8AF"),
-    "minecraft:lore": lore(("La sueltan los guardianes del mar", "gray"),
-                           ("y los Ahogados de la Marea.", "gray"),
+    "minecraft:lore": lore(("Sale de las almejas de la Marea viva.", "gray"),
+                           ("Lo que encuentra uno, lo reciben todos.", "gray"),
                            ("Material de TOPOS", "dark_aqua")),
     "minecraft:custom_data": '{topos:"perla_abisal"}',
     "minecraft:enchantment_glint_override": "true",
@@ -357,13 +357,6 @@ fn(C, "admin/ancla/nicho", [
 fn(C, "admin/ancla/quitar_trampa", [
     "kill @e[type=minecraft:marker,tag=topos_trampa,sort=nearest,limit=1,distance=..5]",
     msg("@s", "Quité la trampa más cercana (a 5 bloques o menos).", "green"),
-])
-fn(C, "admin/monumento/aqui", [
-    "# Semana 2: /locate no se puede leer desde una función. Párate en el monumento y corre esto: el Diario 9 lo muestra.",
-    "execute store result score #monumento_x topos run data get entity @s Pos[0]",
-    "execute store result score #monumento_z topos run data get entity @s Pos[2]",
-    'tellraw @s [{text:"[TOPOS] ",color:"gold"},{text:"Monumento guardado para el Diario: X ",color:"green"},'
-    '{score:{name:"#monumento_x",objective:"topos"},color:"aqua"},{text:" Z ",color:"green"},{score:{name:"#monumento_z",objective:"topos"},color:"aqua"}]',
 ])
 fn(C, "admin/ancla/mostrar", [
     "execute at @e[type=minecraft:marker,tag=topos_ancla] run particle minecraft:end_rod ~ ~0.5 ~ 0.1 1 0.1 0 30 force @s",
@@ -1236,8 +1229,8 @@ DIAS = {
         "Ojo, que desde hoy el mundo pega más duro: los monstruos traen más vida y más fuerza, y si se mueren, se les cae todo. Cuídense entre ustedes.",
     ]),
     9: ("Martes 22", "Perlas Abisales", [
-        "Los guardianes del mar y los Ahogados de la Marea sueltan Perlas Abisales. Con eso la Pescadora va a forjar algo bueno, se los prometo.",
-        "Les marqué en el Diario el monumento más cercano. Armen una granja allí y vayan juntando.",
+        "Desde hoy, cada noche sube la Marea viva: se abre un remolino en el agua y en el fondo aparecen almejas con Perlas Abisales. El chat les dice dónde.",
+        "Lo bonito: cada Perla que abre uno, le llega a todos, hasta a los que no estén conectados. La almeja gigante solo abre si dos le dan clic a la vez.",
         "Chisme del día: el Casino ya paga Perlas. No se gasten todo, ¿va?",
     ]),
     10: ("Miércoles 23", "Primer foco", [
@@ -1422,10 +1415,9 @@ LIBROS = {
                                     "  Z ", '{score:{name:"#templo_z",objective:"topos"},color:"gold"}',
                                     "\\n\\n• Monstruos más fuertes.\\n• Si mueren, se les cae todo.")]),
     9: ("Día 9 · Perlas Abisales", [_pg(("Día 9 · Perlas\\n\\n", "dark_red", True),
-                                       "• Guardianes y Ahogados de la Marea sueltan ", ("Perlas Abisales", "dark_aqua"), ".\\n\\n",
-                                       ("Monumento:\\n", "dark_aqua", True),
-                                       "X ", '{score:{name:"#monumento_x",objective:"topos"},color:"gold"}',
-                                       "  Z ", '{score:{name:"#monumento_z",objective:"topos"},color:"gold"}'),
+                                       ("Marea viva", "dark_aqua", True), "\\n\\nCada noche se abre un remolino. En el fondo hay almejas con ",
+                                       ("Perlas Abisales", "dark_aqua"), ".\\n\\n• Lo que abre uno, le llega a todos.\\n"
+                                       "• La gigante: dos jugadores a la vez."),
                                    _pg(("Chisme del día\\n\\n", "dark_red", True), "El ", ("Casino", "gold"),
                                        " ya paga Perlas.\\n\\n", ("No se gasten todo.", "dark_gray"))]),
     10: ("Día 10 · Primer foco", [_pg(("Día 10 · Raíces\\n\\n", "dark_red", True),
@@ -1470,7 +1462,7 @@ LORE = {
     6: "¡Encontré la entrada a las Minas Olvidadas! Nadie que bajó volvió igual... pero nosotros somos más. Mañana bajamos.",
     7: "Algo nos espera al fondo de las minas. Nadie baja solo, ¿va?",
     8: "El Capataz no era el único despierto. Al caer, el agua del pantano se puso verde y la Pescadora vio luces bajo la marea.",
-    9: "Las Perlas Abisales guardan el frío del fondo del mar. La Pescadora dice que con ellas el agua deja de ser enemiga.",
+    9: "Las Perlas Abisales guardan el frío del fondo del mar. Solo suben cuando la marea está viva, de noche. La Pescadora dice que con ellas el agua deja de ser enemiga.",
     10: "Los focos son raíces de la Grieta que salieron a respirar. Cada uno tapa el Templo con su marea.",
     11: "La Pescadora me contó de la Madre del Pantano: una bruja que se quedó abajo cuando el Templo se hundió. Nunca salió.",
     12: "Con el último foco limpio, el agua va a bajar del todo. Lo que hay adentro lleva siglos esperando.",
@@ -3084,7 +3076,6 @@ fn(S2, "semana2/diagnostico", [f'tellraw @s {{text:"  topos_semana2 v{VERSION}",
 js(S2, "data/topos/tags/entity_type/hostiles_s2.json", {"values": [f"minecraft:{m}" for m in (
     "zombie", "husk", "drowned", "zombie_villager", "skeleton", "stray", "bogged", "spider", "cave_spider",
     "creeper", "witch", "slime", "silverfish", "phantom", "pillager", "vindicator", "evoker", "ravager")]})
-js(S2, "data/topos/predicate/s2/azar10.json", {"condition": "minecraft:random_chance", "chance": 0.1})
 S2_SEGUNDO += [
     "# Monstruos nuevos cerca de algún jugador (los jefes de TOPOS no se tocan)",
     "execute as @a at @s as @e[type=#topos:hostiles_s2,tag=!topos_s2,tag=!topos_jefe,distance=..48] run function topos:semana2/modificar",
@@ -3094,51 +3085,7 @@ fn(S2, "semana2/modificar", [
     "attribute @s minecraft:max_health modifier add topos:s2_vida 0.25 add_multiplied_base",
     "attribute @s minecraft:attack_damage modifier add topos:s2_dano 0.15 add_multiplied_base",
     "execute store result entity @s Health float 1 run attribute @s minecraft:max_health get",
-    "execute if entity @s[type=minecraft:drowned] if predicate topos:s2/azar10 run function topos:semana2/ahogado_elite",
 ])
-fn(S2, "semana2/ahogado_elite", [
-    "# Ahogado de la Marea: suelta siempre una Perla Abisal",
-    f'data merge entity @s {{CustomName:{txt("Ahogado de la Marea", "#3FB8AF")},CustomNameVisible:0b,PersistenceRequired:1b,'
-    'DeathLootTable:"topos:entidades/ahogado_elite"}',
-    "item replace entity @s weapon.mainhand with minecraft:trident",
-    "item replace entity @s armor.head with minecraft:prismarine_bricks",
-    "data modify entity @s drop_chances.mainhand set value 0.0f",
-    "data modify entity @s drop_chances.head set value 0.0f",
-    "attribute @s minecraft:max_health modifier add topos:s2_elite 0.5 add_multiplied_base",
-    "execute store result entity @s Health float 1 run attribute @s minecraft:max_health get",
-    "tag @s add topos_ahogado_elite",
-])
-_PERLA = custom("perla_abisal", 1, "#3FB8AF", "Perla Abisal")
-js(S2, "data/topos/loot_table/entidades/ahogado_elite.json", {
-    "type": "minecraft:entity",
-    "pools": [
-        {"rolls": 1, "entries": [{"type": "minecraft:loot_table", "value": "minecraft:entities/drowned"}]},
-        {"rolls": 1, "entries": [_PERLA], "conditions": [{"condition": "minecraft:killed_by_player"}]},
-    ],
-})
-# Guardianes: el botín vanilla (aproximado a 26.3) + una Perla al 5 % si los mata un jugador
-js(S2, "data/minecraft/loot_table/entities/guardian.json", {
-    "type": "minecraft:entity",
-    "random_sequence": "minecraft:entities/guardian",
-    "pools": [
-        {"rolls": 1, "bonus_rolls": 0, "entries": [{"type": "minecraft:item", "name": "minecraft:prismarine_shard", "functions": [
-            {"function": "minecraft:set_count", "count": {"type": "minecraft:uniform", "min": 0, "max": 2}},
-            {"function": "minecraft:enchanted_count_increase", "enchantment": "minecraft:looting",
-             "count": {"type": "minecraft:uniform", "min": 0, "max": 1}}]}]},
-        {"rolls": 1, "bonus_rolls": 0, "entries": [
-            {"type": "minecraft:item", "name": "minecraft:cod", "weight": 2, "functions": [
-                {"function": "minecraft:furnace_smelt", "conditions": [{"condition": "minecraft:entity_properties",
-                 "entity": "this", "predicate": {"flags": {"is_on_fire": True}}}]}]},
-            {"type": "minecraft:item", "name": "minecraft:prismarine_crystals", "weight": 2, "functions": [
-                {"function": "minecraft:enchanted_count_increase", "enchantment": "minecraft:looting",
-                 "count": {"type": "minecraft:uniform", "min": 0, "max": 1}}]},
-            {"type": "minecraft:empty", "weight": 1}]},
-        {"rolls": 1, "bonus_rolls": 0, "entries": [_PERLA], "conditions": [
-            {"condition": "minecraft:killed_by_player"},
-            {"condition": "minecraft:random_chance", "chance": 0.05}]},
-    ],
-})
-
 # (aquí van las secciones de la semana 2; al final, _cerrar_semana2() escribe load/segundo/al_cambiar_dia)
 
 
