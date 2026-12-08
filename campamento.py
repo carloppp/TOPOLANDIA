@@ -21,7 +21,7 @@ import numpy as np
 RT = 60              # radio total de la obra (121x121)
 RC = 30              # radio de la empalizada
 SPAWN = (0, 0, 22)
-ANCLAS = {"cartografo": (14, 0, -14), "calderero": (-11, 0, -11), "cajero": (-31, 0, 40), "buzon": (-4, 0, 25)}
+ANCLAS = {"cartografo": (14, 0, -14), "calderero": (-11, 0, -11), "cajero": (-31, 0, 40), "buzon": (17, 0, -17)}
 YMIN, YMAX = -6, 40
 
 _rng = random.Random(1412)
@@ -172,7 +172,7 @@ CAMINOS_EXT = [
     ([(-31, 0), (-37, 3), (-42, 4)], 1.8),               # aserradero
     ([(1, -35), (12, -33), (24, -29), (34, -22), (40, -15)], 1.3),   # sendero al mirador
     ([(2, 42), (14, 39), (24, 34), (29, 31)], 1.2),      # sendero al estanque
-    ([(0, 41), (-3, 41)], 1.8),                           # al Salón de la Fortuna (casino)
+    ([(0, 41), (-3, 41)], 1.8),                           # al Casino
 ]
 ESTANQUE = (38, 28, 6.5)
 # Zonas protegidas (modo aventura para jugadores en survival): (x, y, z, radio)
@@ -180,7 +180,7 @@ ESTANQUE = (38, 28, 6.5)
 POZO = (0, -49)           # centro del montículo del Pozo Viejo
 MIRADOR = (44, -14)
 ASERRADERO = (-45, 6)
-CASINO_CAJA = (-34, -8, 33, 48)   # Salón de la Fortuna: x1, x2, z1, z2 (muros)
+CASINO_CAJA = (-34, -8, 33, 48)   # Casino: x1, x2, z1, z2 (muros)
 CASINO = (-21, 40)
 # Tragamonedas: (x0, z de la fila trasera, hacia dónde mira). Solo en los muros laterales (norte y sur),
 # 4 por lado entre los postes de abeto; el centro queda libre y el Cajero al fondo (oeste).
@@ -768,14 +768,12 @@ def _tablon(m):
 
 
 def _buzon(m):
-    """Buzón del Diario junto al tablón (v0.9.12): poste de abeto, caja de madera con tapa y cartel."""
+    """Cofre del Diario (v0.9.13): cofre que brilla en la Torre del Cartógrafo, al fondo frente a la puerta,
+    junto a la mesa de mapas y el atril. El brillo (contorno dorado, partículas) lo ponen las entidades de buzon/aparecer."""
     x, z = ANCLAS["buzon"][0], ANCLAS["buzon"][2]
-    m.set(x, -1, z, "minecraft:cobblestone", marcar=False)
-    m.set(x, 0, z, "minecraft:spruce_fence")
-    m.set(x, 1, z, "minecraft:stripped_spruce_wood[axis=x]")
-    m.set(x, 2, z, "minecraft:spruce_slab[type=bottom]")
-    m.set(x, 1, z - 1, "minecraft:lever[face=wall,facing=north,powered=false]")
-    m.cartel(x + 1, 1, z, "minecraft:spruce_wall_sign[facing=east]", ["✉ BUZÓN ✉", "Diario", "del día", "clic derecho"], color="dark_red")
+    m.set(x, -1, z, "minecraft:waxed_cut_copper", marcar=False)
+    m.set(x, 0, z, "minecraft:chest[facing=west]")
+    m.set(x, 1, z, "minecraft:light[level=13]")
 
 
 def _radio_empalizada(ang):
@@ -1126,7 +1124,7 @@ def _basureros(m):
 
 
 def _casino(m):
-    """Salón de la Fortuna: gran galpón minero (27x16) de piedra, entramado de abeto y techo de pizarra,
+    """Casino: gran galpón minero (27x16) de piedra, entramado de abeto y techo de pizarra,
     con cerchas a la vista. Tragamonedas en los muros laterales, pasillo central libre y el Cajero al fondo."""
     x1, x2, z1, z2 = CASINO_CAJA
     cz = (z1 + z2) // 2
@@ -1196,8 +1194,8 @@ def _casino(m):
     m.fill(x2 + 1, -1, cz - 1, x2 + 5, -1, cz + 1, "minecraft:dirt_path", marcar=False)
     m.set(x2 + 1, 4, cz - 2, "minecraft:lantern[hanging=true]")
     m.set(x2 + 1, 4, cz + 2, "minecraft:lantern[hanging=true]")
-    m.cartel(x2 + 1, 7, cz + 1, "minecraft:spruce_wall_sign[facing=east]", ["", "SALÓN DE LA", "", ""], color="gold", glow=True)
-    m.cartel(x2 + 1, 7, cz, "minecraft:spruce_wall_sign[facing=east]", ["", "FORTUNA", "", ""], color="yellow", glow=True)
+    m.cartel(x2 + 1, 7, cz + 1, "minecraft:spruce_wall_sign[facing=east]", ["", "~ ✦ ~", "", ""], color="gold", glow=True)
+    m.cartel(x2 + 1, 7, cz, "minecraft:spruce_wall_sign[facing=east]", ["", "CASINO", "", ""], color="yellow", glow=True)
     m.cartel(x2 + 1, 7, cz - 1, "minecraft:spruce_wall_sign[facing=east]", ["", "1 ficha", "= 1 tirada", ""], color="gold", glow=True)
     # Vagoneta de mina decorativa junto a la entrada
     m.fill(x2 + 1, 0, cz + 4, x2 + 4, 0, cz + 4, "minecraft:rail[shape=east_west]")

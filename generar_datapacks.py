@@ -16,7 +16,7 @@ import sys
 import zipfile
 
 FORMATO = 121
-VERSION = "0.9.12"
+VERSION = "0.9.13"
 
 PACKS = {}
 
@@ -90,7 +90,7 @@ item("nucleo", "minecraft:structure_block", {
 item("ficha", "minecraft:jigsaw", {
     "minecraft:item_model": '"minecraft:gold_nugget"',
     "minecraft:item_name": txt("Ficha de oro", "gold"),
-    "minecraft:lore": lore(("Moneda del Salón de la Fortuna.", "gray"),
+    "minecraft:lore": lore(("Moneda del Casino.", "gray"),
                            ("Una ficha = una tirada.", "gray"),
                            ("Material de TOPOS", "dark_aqua")),
     "minecraft:custom_data": '{topos:"ficha"}',
@@ -271,7 +271,8 @@ fn(C, "load", [
     "scoreboard objectives add topos_diario dummy",
     "scoreboard objectives add topos_diario_dia dummy",
     "scoreboard objectives add topos_salio minecraft.custom:minecraft.leave_game",
-    'bossbar add topos:buzon {text:"✉ Tu Diario de hoy te espera en el buzón del Campamento",color:"gold"}',
+    'bossbar add topos:buzon {text:"✦ Tu Diario de hoy te espera en el cofre de la Torre del Cartógrafo",color:"gold"}',
+    'bossbar set topos:buzon name {text:"✦ Tu Diario de hoy te espera en el cofre de la Torre del Cartógrafo",color:"gold"}',
     "bossbar set topos:buzon color yellow",
     "bossbar set topos:buzon max 1",
     "bossbar set topos:buzon value 1",
@@ -378,7 +379,7 @@ fn(C, "admin/iniciar_campana", [
     'title @a title {text:"Acto I",color:"gold",bold:true}',
     'title @a subtitle {text:"El valle despierta",color:"gray"}',
     "execute as @a at @s run playsound minecraft:event.raid.horn master @s ~ ~ ~ 1 1",
-    msg("@a", "Busquen al Cartógrafo en el spawn. Clic derecho para hablar."),
+    msg("@a", "¡Vayan a saludar al Cartógrafo en el spawn! Clic derecho para hablarle."),
 ])
 fn(C, "admin/semana1", [
     "scoreboard players set #semana topos 1",
@@ -411,7 +412,7 @@ fn(C, "admin/tormenta", [
 ])
 fn(C, "admin/objetivo/campamento", [
     "scoreboard players set #campamento topos 1",
-    msg("@a", "¡El Campamento está listo! El Calderero llegó al valle.", "gold"),
+    msg("@a", "¡El Campamento quedó listo! Y el Calderero ya llegó al valle.", "gold"),
     "execute at @e[type=minecraft:marker,tag=topos_a_calderero,limit=1] run function topos:npc/calderero/aparecer",
     "execute unless entity @e[type=minecraft:marker,tag=topos_a_calderero] run "
     + msg("@s", "No hay ancla 'calderero': ponlo tú con /function topos:admin/npc/calderero", "red"),
@@ -492,7 +493,7 @@ fn(C, "npc/cartografo/aparecer", [
     "team join topos_npc @e[tag=topos_cartografo,distance=..1]",
     "function topos:npc/cartografo/ofertas",
     'summon minecraft:text_display ~ ~2.8 ~ {Tags:["topos_npc","topos_cartografo"],billboard:"center",'
-    'text:[{text:"✦ El Cartógrafo ✦",color:"gold",bold:true},{text:"\\nEl Diario está en el buzón",color:"gray",bold:false}],'
+    'text:[{text:"✦ El Cartógrafo ✦",color:"gold",bold:true},{text:"\\nEl Diario está en el cofre que brilla",color:"gray",bold:false}],'
     'background:1073741824,shadow:1b}',
 ])
 js(C, "data/topos/advancement/npc/cartografo.json", {
@@ -502,9 +503,9 @@ js(C, "data/topos/advancement/npc/cartografo.json", {
 })
 fn(C, "npc/cartografo/hablar", [
     "advancement revoke @s only topos:npc/cartografo",
-    "# El Diario ya no se comercia: está en el buzón del Campamento",
+    "# El Diario ya no se comercia: está en el cofre de la Torre del Cartógrafo",
     "function topos:npc/cartografo/ofertas",
-    'tellraw @s [{text:"El Cartógrafo: ",color:"gold"},{text:"Tu Diario te espera en el buzón, junto al tablón de la entrada sur.",color:"yellow"}]',
+    'tellraw @s [{text:"El Cartógrafo: ",color:"gold"},{text:"¡Ey! Tu Diario está en el cofre que brilla, aquí al fondo de mi torre.",color:"yellow"}]',
     "execute at @e[type=minecraft:villager,tag=topos_cartografo,limit=1,sort=nearest] run particle minecraft:enchant ~ ~1.6 ~ 0.5 0.6 0.5 1 40",
 ])
 fn(C, "npc/cartografo/progreso", [
@@ -524,25 +525,25 @@ def dialog(name, title, paragraphs, boton="Entendido"):
 
 
 dialog("antes", "El Cartógrafo", [
-    "Todavía no es tiempo, viajero.",
-    "El valle despierta el lunes 14 de diciembre. Prepárate.",
+    "¡Ey! Llegaste temprano, ja.",
+    "Esto arranca el lunes 14 de diciembre. Mientras tanto, ve calentando el pico.",
 ])
 dialog("acto1", "El Cartógrafo · Acto I", [
-    "Bienvenidos a Topolandia. Bajo este valle hay una red de túneles antiguos, y en lo más hondo se abrió la Grieta.",
-    "Cada noche la corrupción sube un poco más. Solo la Llave de Topos puede sellarla, y está rota en tres fragmentos.",
-    "El primero lo guarda el Capataz Hueco, en el fondo de las Minas Olvidadas.",
-    "Primero levanten el Campamento al pie de la montaña. Luego junten 64 lingotes de hierro para reparar el ascensor de la Bocamina: eso abre el Pozo de Bajada.",
-    "Allá abajo hay tres placas: una en una capilla escondida de las galerías, otra en la sala del depósito y la tercera la guarda el Fundidor, en la fosa. Llévenlas a la Puerta Sellada.",
+    "¡Qué onda, muchá! Bienvenidos a Topolandia. Debajo del valle hay un montón de túneles viejos, y allá en lo más hondo se abrió la Grieta.",
+    "Cada noche la corrupción sube otro poquito. Lo único que la cierra es la Llave de Topos... que está partida en tres pedazos, cómo no.",
+    "El primero lo tiene el Capataz Hueco, al fondo de las Minas Olvidadas.",
+    "Primero armamos el Campamento al pie de la montaña. Después junten 64 lingotes de hierro para arreglar el ascensor de la Bocamina: con eso se abre el Pozo de Bajada.",
+    "Abajo hay tres placas: una en una capilla escondida en las galerías, otra en la sala del depósito y la tercera la tiene el Fundidor, en la fosa. Llévenlas a la Puerta Sellada.",
 ])
 dialog("acto1_minas", "El Cartógrafo · Las Minas", [
-    "La Puerta Sellada está abierta. Bajen juntos y bien equipados.",
-    "Tras ella espera el Capataz Hueco. Son muchos, y él lo sabe: cambiará de táctica tres veces.",
-    "Cuidado con el techo: las vigas están podridas y la grava cae sin aviso.",
+    "¡La Puerta Sellada ya está abierta! Bajen juntos y bien equipados, no se me pongan creativos.",
+    "Atrás espera el Capataz Hueco. Sabe que ustedes son varios, así que va a cambiar de táctica tres veces.",
+    "Y ojo con el techo: las vigas están podridas y la grava cae sin avisar.",
 ])
 dialog("acto1_fin", "El Cartógrafo · Fragmento de Piedra", [
-    "Lo lograron. El Fragmento de Piedra es nuestro.",
-    "Pero la corrupción ya llegó al pantano. Pronto vendrá alguien del sur que conoce el camino al Templo Ahogado.",
-], "Hasta pronto")
+    "¡LO LOGRARON! El Fragmento de Piedra es nuestro. Qué equipo, de verdad.",
+    "Pero ni se relajen tanto: la corrupción ya llegó al pantano. Pronto viene alguien del sur que conoce el camino al Templo Ahogado.",
+], "¡Nos vemos!")
 
 _TR_NUCLEO = [
     trade('{id:"minecraft:oxidized_copper",count:4}', stack_snbt("nucleo"), cost("engranaje", 1)),
@@ -582,7 +583,7 @@ fn(C, "admin/habilitar_cobre", [
     "execute as @e[type=minecraft:villager,tag=topos_calderero] at @s run function topos:npc/calderero/aparecer_completo",
     "title @a title {text:\"Cobre Cargado\",color:\"#E0884A\"}",
     'title @a subtitle {text:"El Calderero ya forja armadura, espada y pico",color:"gray"}',
-    msg("@a", "¡El Calderero ya forja armadura, espada y pico de Cobre Cargado! Llévenle núcleos y la pieza de netherita.", "gold"),
+    msg("@a", "¡El Calderero ya forja armadura, espada y pico de Cobre Cargado! Llévenle núcleos y la pieza de netherita, y listo.", "gold"),
     "execute as @a at @s run playsound minecraft:block.anvil.use master @s ~ ~ ~ 1 0.8",
 ])
 fn(C, "admin/deshabilitar_cobre", [
@@ -761,7 +762,7 @@ fn(C, "campamento/construir/fin", [
      for n, (x, y, z) in CAMP.ANCLAS.items()] + [
     f'execute at {CAMP_ORIGEN} run summon minecraft:marker ~{_sx + 0.5} ~{_sy} ~{_sz + 0.5} {{Tags:["topos_ancla_camp","topos_a_spawn"]}}',
     f"execute at {CAMP_ORIGEN} run setworldspawn ~{_sx} ~{_sy} ~{_sz}",
-    "# Sin aldeanos: el Cartógrafo y el buzón llegan el día 1 (admin/dia/1), el casino abre el día 2",
+    "# Sin aldeanos: el Cartógrafo y el cofre del Diario llegan el día 1 (admin/dia/1), el casino abre el día 2",
     "kill @e[tag=topos_cartografo]",
     "kill @e[tag=topos_buzon]",
     "execute if score #dia topos matches 1.. at @e[type=minecraft:marker,tag=topos_a_cartografo,limit=1] run function topos:npc/cartografo/aparecer",
@@ -793,7 +794,7 @@ fn(C, "admin/construir/campamento", [
 ])
 fn(C, "admin/construir/ir_campamento", [f"tp @s {CAMP_ORIGEN}"])
 
-# --- Casino: Salón de la Fortuna ------------------------------------------------------------
+# --- Casino ------------------------------------------------------------
 # Tragamonedas: 1 Ficha de oro por tirada. Siempre hay premio. Cada tirada sale 3/3 (premio
 # completo) o 2/3 (premio a medias). Cada categoría sortea entre varios premios. Sobre 1000:
 #   (v0.9.2: cantidades en punto medio y lo mejor mucho más raro, para no romper la progresión)
@@ -855,7 +856,7 @@ fn(C, "casino/es_mio", [
 fn(C, "casino/intentar", [
     "# Corre como la palanca (interaction) que tocó el jugador marcado topos_click",
     "data remove entity @s interaction",
-    'execute if score @s casino_t matches 1.. run return run title @a[tag=topos_click] actionbar {text:"Esta máquina está girando...",color:"gray"}',
+    'execute if score @s casino_t matches 1.. run return run title @a[tag=topos_click] actionbar {text:"Paciencia, que esta máquina sigue girando...",color:"gray"}',
     f"execute store result score #f casino run clear @a[tag=topos_click,limit=1] {_CAS_FICHA} 0",
     "execute if score #f casino matches 0 run return run function topos:casino/sin_ficha",
     f"clear @a[tag=topos_click,limit=1] {_CAS_FICHA} 1",
@@ -874,7 +875,7 @@ fn(C, "casino/intentar", [
     "playsound minecraft:block.chain.place block @a[distance=..12] ~ ~ ~ 1 0.6",
 ])
 fn(C, "casino/sin_ficha", [
-    'title @a[tag=topos_click] actionbar {text:"Necesitas una Ficha de oro (el Cajero da 3 por 1 diamante)",color:"red"}',
+    'title @a[tag=topos_click] actionbar {text:"¡Te falta una Ficha de oro! El Cajero te da 3 por 1 diamante",color:"red"}',
     "execute as @a[tag=topos_click] at @s run playsound minecraft:block.note_block.bass master @s ~ ~ ~ 1 0.6",
 ])
 fn(C, "casino/tick", [
@@ -1014,9 +1015,9 @@ _cas_premio("manzanas_medio", [
     ([f"give {GANADOR} minecraft:ender_pearl 4"], "2/3: 4 perlas de ender"),
 ], "gold", "minecraft:entity.player.levelup", 0.8, "minecraft:happy_villager")
 fn(C, "casino/premio/totem", [f"give {GANADOR} minecraft:totem_of_undying 1"] + _cas_aviso("¡3/3! Tótem de la inmortalidad", "yellow", "minecraft:item.totem.use", 1, "minecraft:totem_of_undying") + [
-    f'tellraw @a [{PREFIX},{{selector:"{GANADOR}",color:"aqua"}},{{text:" ganó un Tótem en el Salón de la Fortuna.",color:"yellow"}}]'])
+    f'tellraw @a [{PREFIX},{{selector:"{GANADOR}",color:"aqua"}},{{text:" ganó un Tótem en el Casino. ¡Qué suerte!",color:"yellow"}}]'])
 fn(C, "casino/premio/diamante", [f"give {GANADOR} minecraft:diamond 3"] + _cas_aviso("2/3: ¡3 diamantes!", "aqua", "minecraft:entity.player.levelup", 1.3, "minecraft:wax_on") + [
-    f'tellraw @a [{PREFIX},{{selector:"{GANADOR}",color:"aqua"}},{{text:" sacó dos tótems: 3 diamantes en el Salón de la Fortuna.",color:"aqua"}}]'])
+    f'tellraw @a [{PREFIX},{{selector:"{GANADOR}",color:"aqua"}},{{text:" sacó dos tótems: 3 diamantes en el Casino.",color:"aqua"}}]'])
 fn(C, "casino/premio/notch", [
     f"give {GANADOR} minecraft:enchanted_golden_apple 1",
     f"give {GANADOR} minecraft:netherite_scrap 1",
@@ -1027,7 +1028,7 @@ fn(C, "casino/premio/nucleo", [give("nucleo", 1, GANADOR)] + _cas_aviso("¡¡3/3
     "playsound minecraft:entity.firework_rocket.twinkle master @a[distance=..30] ~ ~ ~ 1 1",
     f'title @a title {{text:"¡JACKPOT!",color:"gold",bold:true}}',
     f'title @a subtitle [{{selector:"{GANADOR}",color:"aqua"}},{{text:" ganó un Núcleo",color:"gold"}}]',
-    f'tellraw @a [{PREFIX},{{selector:"{GANADOR}",color:"aqua"}},{{text:" ¡ganó un Núcleo de Cobre Cargado en el Salón de la Fortuna!",color:"gold"}}]'])
+    f'tellraw @a [{PREFIX},{{selector:"{GANADOR}",color:"aqua"}},{{text:" ¡se sacó un Núcleo de Cobre Cargado en el Casino!",color:"gold"}}]'])
 
 # Cajero
 fn(C, "npc/cajero/aparecer", [
@@ -1120,7 +1121,7 @@ fn(C, "campamento/en_zona", [
 fn(C, "campamento/entrar", [
     "gamemode adventure @s",
     "tag @s add topos_en_camp",
-    'title @s actionbar {text:"Campamento protegido: puedes usar cofres y hablar con los aldeanos",color:"gold"}',
+    'title @s actionbar {text:"Estás en el Campamento: aquí no se rompe nada, pero cofres y aldeanos sí",color:"gold"}',
 ])
 fn(C, "campamento/salir", [
     "gamemode survival @s",
@@ -1163,49 +1164,56 @@ fn(C, "admin/campamento/no_soy_admin", [
 # --- Semana 1 día por día ------------------------------------------------------------
 DIAS = {
     1: ("Lunes 14", "Llegada al Campamento", [
-        "Bienvenidos a Topolandia. Este Campamento será su casa durante las próximas tres semanas.",
-        "Bajo el valle hay una red de túneles antiguos, y en lo más hondo se abrió la Grieta. Cada noche la corrupción sube un poco más.",
-        "Solo la Llave de Topos puede sellarla, y está rota en tres fragmentos. El primero lo guarda el Capataz Hueco, en el fondo de las Minas Olvidadas.",
-        "Hoy instálense: elijan cama en las carpas, guarden lo común en el almacén y exploren el valle. Mañana llega el Calderero.",
+        "¡Qué onda, muchá! Bienvenidos a Topolandia. Este Campamento va a ser su casa las próximas tres semanas, así que pónganse cómodos.",
+        "Les cuento rápido: debajo del valle hay túneles viejísimos, y en lo más hondo se abrió la Grieta. Cada noche la corrupción sube un poquito más.",
+        "La única forma de cerrarla es la Llave de Topos, pero está partida en tres. El primer pedazo lo tiene el Capataz Hueco, al fondo de las Minas Olvidadas.",
+        "Hoy tranquilos: agarren cama en las carpas, guarden lo de todos en el almacén y salgan a conocer el valle. Mañana llega el Calderero.",
     ]),
     2: ("Martes 15", "Mineros Perdidos", [
-        "El Calderero llegó y montó su forja junto a mi carpa.",
-        "Bajo tierra rondan los Mineros Perdidos: zombis y esqueletos con casco de cobre que nunca salieron de las minas. Sueltan Engranajes.",
-        "El Calderero convierte 4 bloques de cobre oxidado y 1 Engranaje en un Núcleo de Cobre Cargado. Junten todos los núcleos que puedan.",
-        "Y una noticia: hoy abrió el Salón de la Fortuna, junto al camino sur. El Cajero cambia 1 diamante por 3 fichas de oro.",
+        "¡Buenas! El Calderero ya llegó y puso su forja aquí a la par de mi carpa.",
+        "Bajo tierra andan los Mineros Perdidos: zombis y esqueletos con casco de cobre que nunca encontraron la salida. Pobres. Igual sueltan Engranajes, así que denles.",
+        "Al Calderero le llevan 4 bloques de cobre oxidado y 1 Engranaje y les da un Núcleo de Cobre Cargado. Junten todos los que puedan, se los juro que valen la pena.",
+        "Y chisme del día: ¡abrió el Casino, sobre el camino sur! El Cajero les cambia 1 diamante por 3 fichas de oro. Jueguen con cabeza, ¿va?",
     ]),
     3: ("Miércoles 16", "Cobre Cargado", [
-        "Desde hoy el Calderero forja el equipo de Cobre Cargado: armadura, espada y pico, mejores que la netherita.",
-        "Cada pieza pide núcleos y la misma pieza en netherita. Con el set completo tendrán Prisa y dos corazones extra, y los rayos no les harán daño.",
-        "Sigan cazando Mineros Perdidos: los núcleos se acaban rápido.",
+        "¡Hoy sí! El Calderero ya forja el equipo de Cobre Cargado: armadura, espada y pico, mejor que la netherita.",
+        "Cada pieza pide núcleos y la misma pieza en netherita. Con el set completo les da Prisa, dos corazones extra y los rayos ni les hacen cosquillas.",
+        "Sigan cazando Mineros Perdidos, que los núcleos vuelan.",
     ]),
     4: ("Jueves 17", "Exploración", [
-        "El valle está lleno de ruinas, aldeas y fortalezas. Algunas guardan Núcleos escondidos en sus cofres.",
-        "Vuelvan antes de que anochezca: mañana el cielo se pondrá rojo.",
+        "Día de paseo. El valle está lleno de ruinas, aldeas y fortalezas, y algunas esconden Núcleos en sus cofres.",
+        "Eso sí, regresen antes de que oscurezca. Mañana el cielo se pone rojo y no quiero a nadie perdido.",
     ]),
     5: ("Viernes 18", "Luna de Sangre", [
-        "Esta noche sale la Luna de Sangre. Los no-muertos serán más fuertes, llegarán oleadas y nadie podrá dormir.",
-        "A medianoche despierta el Señor de la Sangre. Quédense juntos y cerca del Campamento.",
-        "Si aguantan hasta el amanecer sin morir, habrá recompensa.",
+        "Bueno, hoy se pone feo: esta noche sale la Luna de Sangre. Los no-muertos vienen más fuertes, caen oleadas y nadie duerme.",
+        "A medianoche se despierta el Señor de la Sangre. Quédense juntos y cerquita del Campamento.",
+        "Si llegan vivos al amanecer, hay premio. ¡Ustedes pueden!",
     ]),
     6: ("Sábado 19", "Preparación", [
-        "Encontré la Bocamina de las Minas Olvidadas. Les marqué el camino en el chat. El ascensor está roto: llévenle 64 lingotes de hierro.",
-        "Lo que hay allá abajo no perdona. Bajen con armadura y armas encantadas (netherita o Cobre Cargado), escudo, arco o ballesta con muchas flechas.",
-        "Lleven pociones de curación, regeneración, fuerza y resistencia al fuego, manzanas doradas y todos los tótems que tengan. También comida buena, bloques y antorchas.",
-        "Dejen en el Campamento lo que no quieran perder y repartan las pociones entre todos. Mañana bajamos.",
+        "¡Encontré la Bocamina de las Minas Olvidadas! Les dejé el camino en el chat. El ascensor está arruinado: llévenle 64 lingotes de hierro.",
+        "Lo que hay abajo no perdona, en serio. Bajen con armadura y armas encantadas (netherita o Cobre Cargado), escudo y arco o ballesta con bastantes flechas.",
+        "Lleven pociones de curación, regeneración, fuerza y resistencia al fuego, manzanas doradas y todos los tótems que tengan. Y comida buena, bloques y antorchas.",
+        "Dejen en el Campamento lo que no quieran perder y repártanse las pociones. Mañana bajamos todos.",
     ]),
     7: ("Domingo 20", "Las Minas Olvidadas", [
-        "Hoy es el día. Bajen juntos y no se separen.",
-        "Suerte. Los espero de vuelta en el Campamento.",
+        "Llegó el día, muchá. Bajen juntos y nadie se me separa.",
+        "Mucha suerte. Aquí los espero con la fogata encendida.",
     ]),
 }
 # Señales de las Minas (dificultad que crece cada día; la mecánica está en topos_semana1, senales/*)
 SENALES = {
-    2: "Los Topos despertaron: al picar menas pueden salir de la piedra. Los Mineros Perdidos apagan las antorchas.",
-    3: "En las tormentas, el metal atrae los rayos (el Cobre Cargado protege). Los zombis oxidan: dan Debilidad.",
-    4: "Los cofres de las ruinas tienen guardián. Los zombis con pico cavan la piedra para alcanzarlos.",
-    5: "Durante la Luna de Sangre nadie se cura solo, y la Luna marca a uno de ustedes.",
+    2: "Los Topos despertaron: si pican menas, a veces salen de la piedra. Y los Mineros Perdidos les apagan las antorchas.",
+    3: "En tormenta, el metal jala rayos (el Cobre Cargado los aguanta). Y los zombis andan oxidados: pegan Debilidad.",
+    4: "Los cofres de las ruinas tienen guardián. Y los zombis con pico ya cavan la piedra para alcanzarlos.",
+    5: "En la Luna de Sangre nadie se cura solo, y la Luna marca a uno de ustedes.",
     6: "La tierra tiembla: cae grava y de las grietas salen esqueletos mineros.",
+}
+SENALES_CORTAS = {
+    2: "Topos al picar menas; antorchas apagadas",
+    3: "Rayos al metal en tormenta; zombis dan Debilidad",
+    4: "Cofres con guardián; zombis que cavan",
+    5: "Luna: nadie se cura solo; el Marcado",
+    6: "Temblores: grava y esqueletos",
 }
 for _d, (_fecha, _tema, _pars) in DIAS.items():
     dialog(f"dia{_d}", f"El Cartógrafo · {_fecha}", _pars)
@@ -1216,7 +1224,7 @@ for _d, (_fecha, _tema, _pars) in DIAS.items():
         f'title @a title {{text:"Día {_d}",color:"gold",bold:true}}',
         f'title @a subtitle {{text:"{_tema}",color:"gray"}}',
         "execute as @a at @s run playsound minecraft:event.raid.horn master @s ~ ~ ~ 0.8 1.2",
-        msg("@a", f"{_fecha}: {_tema}. El Diario de hoy ya está en el buzón del Campamento."),
+        msg("@a", f"{_fecha}: {_tema}. Su Diario de hoy ya está en el cofre de la Torre del Cartógrafo."),
     ]
     if _d in SENALES:
         _cmd += ['tellraw @a [{text:"✦ Señal de las Minas: ",color:"dark_red",bold:true},{text:"' + SENALES[_d] + '",color:"red",bold:false}]']
@@ -1225,7 +1233,7 @@ for _d, (_fecha, _tema, _pars) in DIAS.items():
     _cmd = ["execute unless score #acto topos matches 1.. run function topos:admin/iniciar_campana",
             "scoreboard players set #campamento topos 1"] + _cmd
     _CALD = "execute at @e[type=minecraft:marker,tag=topos_a_calderero,limit=1]"
-    # Día 1 en adelante: Cartógrafo y buzón. El casino (y su Cajero) abre el día 2.
+    # Día 1 en adelante: Cartógrafo y cofre del Diario. El casino (y su Cajero) abre el día 2.
     _cmd += ["execute unless entity @e[type=minecraft:villager,tag=topos_cartografo] at @e[type=minecraft:marker,tag=topos_a_cartografo,limit=1] run function topos:npc/cartografo/aparecer",
              "execute at @e[type=minecraft:marker,tag=topos_a_cartografo,limit=1] as @e[type=minecraft:villager,tag=topos_cartografo,distance=..1] run tp @s ~ ~ ~ 0 0",
              "execute at @e[type=minecraft:marker,tag=topos_a_buzon,limit=1] run function topos:buzon/aparecer"]
@@ -1239,8 +1247,8 @@ for _d, (_fecha, _tema, _pars) in DIAS.items():
     else:
         _cmd += ["kill @e[tag=topos_calderero]"]
     if _d == 2:
-        _cmd += [msg("@a", "El Calderero llegó al Campamento. Cambia Engranajes y cobre oxidado por Núcleos.", "gold"),
-                 msg("@a", "¡Abrió el Salón de la Fortuna, junto al camino sur! 1 diamante = 3 fichas.", "gold")]
+        _cmd += [msg("@a", "¡Llegó el Calderero al Campamento! Les cambia Engranajes y cobre oxidado por Núcleos.", "gold"),
+                 msg("@a", "¡Abrió el Casino sobre el camino sur! 1 diamante = 3 fichas.", "gold")]
     if _d == 3:
         _cmd += ["function topos:admin/habilitar_cobre"]
     elif _d > 3:
@@ -1262,7 +1270,7 @@ for _d, (_fecha, _tema, _pars) in DIAS.items():
     fn(C, f"admin/dia/{_d}", _cmd)
 
 fn(C, "admin/dia/0", [
-    "# Día 0: antes de la campaña. Sin Cartógrafo, sin buzón, casino cerrado, sin señales ni nada.",
+    "# Día 0: antes de la campaña. Sin Cartógrafo, sin cofre del Diario, casino cerrado, sin señales ni nada.",
     "scoreboard players set #dia topos 0",
     "scoreboard players set #acto topos 0",
     "kill @e[tag=topos_cartografo]",
@@ -1290,49 +1298,62 @@ _SEMANA = _pg(("Semana 1\\n\\n", "dark_red", True),
               "Lun · Llegada\\nMar · Mineros Perdidos\\nMié · Cobre Cargado\\nJue · Exploración\\n"
               "Vie · Luna de Sangre\\nSáb · Preparación\\nDom · Las Minas")
 LIBROS = {
-    0: ("Antes de empezar", [_pg(("Diario\\n\\n", "dark_red", True), "La campaña empieza el\\nlunes 14 de diciembre.\\n\\nVuelve ese día.")]),
+    0: ("Antes de empezar", [_pg(("Diario\\n\\n", "dark_red", True), "¡Ey, llegaste temprano!\\n\\nEsto arranca el\\nlunes 14 de diciembre.\\n\\nNos vemos ese día.")]),
     1: ("Día 1 · Llegada", [_pg(("¡Bienvenidos a Topolandia!\\n\\n", "dark_red", True),
-                               "Pásenla bien y les deseo lo mejor en esta aventura.\\n\\n",
+                               "Pásenla bien, muchá. Esto va a estar buenísimo.\\n\\n",
                                ("— El Cartógrafo\\n\\n", "dark_gray"),
                                ("Mañana: llega el Calderero.", "dark_aqua", True))]),
     2: ("Día 2 · Mineros Perdidos", [_pg(("Día 2 · Mineros\\n\\n", "dark_red", True),
                                         "• Bajo tierra hay Mineros Perdidos (casco de cobre).\\n• Sueltan ",
                                         ("Engranajes", "gold"), ".\\n\\n", ("Calderero:\\n", "dark_aqua", True),
                                         "4 cobre oxidado\\n+ 1 Engranaje\\n= 1 ", ("Núcleo", "gold")),
-                                    _pg(("Noticias\\n\\n", "dark_red", True), "Abrió el ", ("Salón de la Fortuna", "gold"),
-                                        ", junto al camino sur.\\n\\n1 diamante = 3 fichas\\n1 ficha = 1 tirada")]),
+                                    _pg(("Chisme del día\\n\\n", "dark_red", True), "¡Abrió el ", ("Casino", "gold"),
+                                        ", sobre el camino sur!\\n\\n1 diamante = 3 fichas\\n1 ficha = 1 tirada\\n\\n",
+                                        ("Jueguen con cabeza.", "dark_gray"))]),
     3: ("Día 3 · Cobre Cargado", [_pg(("Día 3 · Cobre\\n\\n", "dark_red", True),
-                                     "El Calderero forja\\narmadura, espada y pico de ", ("Cobre Cargado", "gold"),
-                                     ".\\n\\nPrecio: Núcleos\\n+ la pieza de netherita.\\n\\n",
+                                     "¡Ya hay equipo de ", ("Cobre Cargado", "gold"),
+                                     "! Armadura, espada y pico.\\n\\nPrecio: Núcleos\\n+ la pieza de netherita.\\n\\n",
                                      ("Set completo: Prisa\\ny +2 corazones.", "dark_gray"))]),
-    4: ("Día 4 · Exploración", [_pg(("Día 4 · Explorar\\n\\n", "dark_red", True),
+    4: ("Día 4 · Exploración", [_pg(("Día 4 · A pasear\\n\\n", "dark_red", True),
                                    "• Ruinas, aldeas y fortalezas por todo el valle.\\n• Sus cofres pueden traer ", ("Núcleos", "gold"), ".\\n\\n",
-                                   ("Vuelvan antes de la noche: mañana el cielo se pone rojo.", "dark_gray"))]),
+                                   ("Regresen antes de que oscurezca: mañana el cielo se pone rojo.", "dark_gray"))]),
     5: ("Día 5 · Luna de Sangre", [_pg(("Día 5 · Luna\\n\\n", "dark_red", True),
-                                      "Esta noche sale la\\n", ("Luna de Sangre", "red"), ".\\n\\n• No se puede dormir.\\n"
-                                      "• A medianoche: Señor de la Sangre.\\n• Sobrevive hasta el amanecer.")]),
-    6: ("Día 6 · Preparación", [_pg(("Día 6 · Preparar\\n\\n", "dark_red", True), ("Bocamina:\\n", "dark_aqua", True),
+                                      "Hoy sale la\\n", ("Luna de Sangre", "red"), ".\\n\\n• Nadie duerme.\\n"
+                                      "• A medianoche: Señor de la Sangre.\\n• Aguanten hasta el amanecer.")]),
+    6: ("Día 6 · Preparación", [_pg(("Día 6 · A prepararse\\n\\n", "dark_red", True), ("Bocamina:\\n", "dark_aqua", True),
                                    "X ", '{score:{name:"#minas_x",objective:"topos"},color:"gold"}',
                                    "  Z ", '{score:{name:"#minas_z",objective:"topos"},color:"gold"}',
                                    "\\n\\n• 64 lingotes de hierro al ascensor.\\n\\n",
-                                   ("Abajo no perdonan.\\nPreparen bien el equipo.", "dark_gray")),
-                                _pg(("Llevar:\\n\\n", "dark_red", True),
+                                   ("Abajo no perdonan.\\nVayan bien equipados.", "dark_gray")),
+                                _pg(("Lista de cosas:\\n\\n", "dark_red", True),
                                     "• Armadura y armas encantadas\\n• Escudo\\n• Arco y flechas\\n"
                                     "• Pociones: curación, fuerza, fuego\\n• Manzanas doradas\\n• Tótems\\n"
                                     "• Comida y bloques")]),
     7: ("Día 7 · Las Minas", [_pg(("Día 7\\n\\n", "dark_red", True),
-                                 "Hoy bajamos.\\n\\nVayan juntos y no se separen.\\n\\n",
-                                 ("Suerte.", "dark_gray"))]),
-    8: ("Acto I completado", [_pg(("¡Lo lograron!\\n\\n", "dark_red", True),
-                                 "El Fragmento de Piedra es nuestro.\\n\\n", ("Próximo: el Templo Ahogado.", "dark_gray"))]),
+                                 "¡Hoy bajamos!\\n\\nTodos juntos y nadie se separa.\\n\\n",
+                                 ("Suerte, muchá.", "dark_gray"))]),
+    8: ("Acto I completado", [_pg(("¡LO LOGRARON!\\n\\n", "dark_red", True),
+                                 "El Fragmento de Piedra es nuestro. ¡Qué equipo!\\n\\n", ("Lo que sigue: el Templo Ahogado.", "dark_gray"))]),
 }
+# Señales de las Minas en el Diario (v0.9.13): la nueva del día completa, y las anteriores que siguen activas
+for _k in range(2, 8):
+    _pags = []
+    if _k in SENALES:
+        _pags.append(_pg(("⚠ Señal nueva\\n\\n", "dark_red", True), SENALES[_k], ("\\n\\nEn el Campamento están a salvo.", "dark_gray")))
+    _ant = [SENALES_CORTAS[_j] for _j in range(2, min(_k, 7)) if _j in SENALES_CORTAS]
+    if _k == 7:
+        _ant = list(SENALES_CORTAS.values())
+    for _i in range(0, len(_ant), 3):  # 3 por página para que no se corte
+        _pags.append(_pg(("Siguen activas\\n\\n" if _k < 7 else "Señales activas\\n\\n", "dark_red", True),
+                         "\\n\\n".join("• " + t for t in _ant[_i:_i + 3])))
+    LIBROS[_k] = (LIBROS[_k][0], LIBROS[_k][1] + _pags)
 LORE = {
-    2: "Ayer bajé a revisar los túneles viejos. Escuché picos donde no había nadie. Los mineros que se perdieron hace años siguen allá abajo... y siguen trabajando.",
-    3: "El Calderero dice que el cobre de estas minas guarda la fuerza de las tormentas. Con los Núcleos puede forjar algo más fuerte que la netherita.",
-    4: "Antes de la Grieta, otros exploradores levantaron fortalezas y templos en el valle. Lo que dejaron en sus cofres puede salvarnos.",
-    5: "Los viejos del valle cuentan que cuando la Grieta despierta, la luna se tiñe de rojo. Esta noche lo vamos a comprobar.",
-    6: "Encontré la entrada a las Minas Olvidadas. Nadie que bajó ha vuelto igual. Mañana bajamos.",
-    7: "Algo nos espera en el fondo de las minas. Que nadie baje solo.",
+    2: "Ayer bajé a ver los túneles viejos y oí picos donde no había nadie. Los mineros que se perdieron hace años siguen allá abajo... y siguen chambeando.",
+    3: "Dice el Calderero que el cobre de estas minas guarda la fuerza de las tormentas. Con los Núcleos puede forjar algo mejor que la netherita. Yo le creo.",
+    4: "Antes de la Grieta, otros exploradores levantaron fortalezas y templos en el valle. Lo que dejaron en sus cofres nos puede salvar el pellejo.",
+    5: "Los viejitos del valle cuentan que cuando la Grieta despierta, la luna se pone roja. Hoy salimos de dudas.",
+    6: "¡Encontré la entrada a las Minas Olvidadas! Nadie que bajó volvió igual... pero nosotros somos más. Mañana bajamos.",
+    7: "Algo nos espera al fondo de las minas. Nadie baja solo, ¿va?",
 }
 _LIBRO_SNBT = {}
 for _k, (_tit, _pags) in LIBROS.items():
@@ -1342,13 +1363,13 @@ for _k, (_tit, _pags) in LIBROS.items():
                        + (f'title:"Diario · Día {_k}"' if 1 <= _k <= 7 else 'title:"Diario del Cartógrafo"')
                        + ',author:"El Cartógrafo",pages:[' + ",".join(_todas) + ']},'
                        '"minecraft:custom_data":{topos:"diario"},"minecraft:enchantment_glint_override":true,'
-                       '"minecraft:lore":[{text:"Cada día hay uno nuevo en el buzón del Campamento",color:"gray",italic:false}]}}')
+                       '"minecraft:lore":[{text:"Cada día hay uno nuevo en el cofre de la Torre del Cartógrafo",color:"gray",italic:false}]}}')
     fn(C, f"npc/cartografo/libro/{_k}", [
         "give @s minecraft:written_book[minecraft:written_book_content={"
         + (f'title:"Diario · Día {_k}"' if 1 <= _k <= 7 else 'title:"Diario del Cartógrafo"')
         + ',author:"El Cartógrafo",pages:[' + ",".join(_todas) + "]},"
         'minecraft:custom_data={topos:"diario"},minecraft:enchantment_glint_override=true,'
-        'minecraft:lore=[{text:"Cada día hay uno nuevo en el buzón del Campamento",color:"gray",italic:false}]]',
+        'minecraft:lore=[{text:"Cada día hay uno nuevo en el cofre de la Torre del Cartógrafo",color:"gray",italic:false}]]',
     ])
 fn(C, "npc/cartografo/dar_libro", [
     "# Reemplaza el Diario del jugador por el del día actual",
@@ -1357,15 +1378,21 @@ fn(C, "npc/cartografo/dar_libro", [
 ] + [f"execute if score #dia topos matches {_d} run return run function topos:npc/cartografo/libro/{_d}" for _d in range(7, 0, -1)] + [
     "function topos:npc/cartografo/libro/0",
 ])
-# El Cartógrafo no comercia (v0.9.12): el Diario se recoge en el buzón. Esto limpia ofertas viejas.
+# El Cartógrafo no comercia (v0.9.12): el Diario se recoge en el cofre de la torre (v0.9.13). Esto limpia ofertas viejas.
 fn(C, "npc/cartografo/ofertas", [
     "kill @e[type=minecraft:interaction,tag=topos_cartografo]",
     "execute as @e[type=minecraft:villager,tag=topos_cartografo] run data modify entity @s Offers.Recipes set value []",
 ])
-# --- Buzón del Diario --------------------------------------------------------------
+# --- Cofre del Diario (Torre del Cartógrafo; internamente sigue llamándose "buzon") --------------------------------------------------------------
 fn(C, "buzon/aparecer", [
     "kill @e[tag=topos_buzon,distance=..3]",
-    'summon minecraft:interaction ~0.2 ~0.6 ~ {width:1.5f,height:1.6f,response:1b,Tags:["topos_buzon"]}',
+    "# El cofre (bloque) lo pone campamento.py; aquí: clic, contorno dorado brillante y rótulo",
+    'summon minecraft:interaction ~ ~ ~ {width:1.02f,height:0.95f,response:1b,Tags:["topos_buzon"]}',
+    'summon minecraft:item_display ~ ~0.44 ~ {Tags:["topos_buzon"],item:{id:"minecraft:chest",count:1},Rotation:[90f,0f],'
+    'transformation:{left_rotation:[0f,0f,0f,1f],right_rotation:[0f,0f,0f,1f],translation:[0f,0f,0f],scale:[0.97f,0.97f,0.97f]},'
+    'Glowing:1b,glow_color_override:16763904,brightness:{sky:15,block:15}}',
+    'summon minecraft:text_display ~ ~1.45 ~ {Tags:["topos_buzon"],billboard:"center",'
+    'text:[{text:"✦ Diario del día ✦",color:"gold",bold:true},{text:"\\nclic derecho",color:"gray",bold:false}],background:1073741824,shadow:1b}',
 ])
 js(C, "data/topos/advancement/npc/buzon.json", {
     "criteria": {"abrir": {"trigger": "minecraft:player_interacted_with_entity",
@@ -1374,13 +1401,14 @@ js(C, "data/topos/advancement/npc/buzon.json", {
 })
 fn(C, "buzon/abrir", [
     "advancement revoke @s only topos:npc/buzon",
-    "execute unless score #dia topos matches 1.. run return run title @s actionbar {text:\"El buzón está vacío.\",color:\"gray\"}",
-    'execute if score @s topos_diario_dia = #dia topos if items entity @s container.* *[minecraft:custom_data~{topos:"diario"}] run return run title @s actionbar {text:"Ya tienes el Diario de hoy.",color:"gray"}',
+    "execute unless score #dia topos matches 1.. run return run title @s actionbar {text:\"El cofre está vacío.\",color:\"gray\"}",
+    'execute if score @s topos_diario_dia = #dia topos if items entity @s container.* *[minecraft:custom_data~{topos:"diario"}] run return run title @s actionbar {text:"Ya agarraste el Diario de hoy, tranqui.",color:"gray"}',
     "function topos:npc/cartografo/dar_libro",
     "scoreboard players operation @s topos_diario_dia = #dia topos",
-    'title @s actionbar {text:"✉ Recogiste el Diario de hoy",color:"gold"}',
+    'title @s actionbar {text:"✦ ¡Diario de hoy en la mochila!",color:"gold"}',
     "playsound minecraft:item.book.page_turn master @s ~ ~ ~ 1 1",
-    "playsound minecraft:block.chiseled_bookshelf.pickup master @s ~ ~ ~ 1 1",
+    "playsound minecraft:block.chest.open master @s ~ ~ ~ 0.8 1.1",
+    "execute at @e[type=minecraft:interaction,tag=topos_buzon,limit=1,sort=nearest] run particle minecraft:totem_of_undying ~ ~0.9 ~ 0.2 0.3 0.2 0.25 25",
 ])
 fn(C, "buzon/segundo", [
     "# Barra de aviso arriba de la pantalla para quien no ha recogido el Diario de hoy",
@@ -1390,14 +1418,17 @@ fn(C, "buzon/segundo", [
     "bossbar set topos:buzon players",
     "execute if entity @a[tag=topos_sin_diario] run bossbar set topos:buzon players @a[tag=topos_sin_diario]",
     "bossbar set topos:buzon visible true",
-    "# Al entrar al juego, el Cartógrafo avisa que el buzón los espera",
+    "# El cofre brilla (partículas doradas que suben)",
+    "execute at @e[type=minecraft:interaction,tag=topos_buzon] run particle minecraft:end_rod ~ ~0.9 ~ 0.3 0.25 0.3 0.01 3",
+    "execute at @e[type=minecraft:interaction,tag=topos_buzon] run particle minecraft:wax_on ~ ~0.7 ~ 0.4 0.3 0.4 0 4",
+    "# Al entrar al juego, el Cartógrafo avisa que el cofre los espera",
     "execute as @a[tag=!topos_conocido] run function topos:buzon/aviso_entrada",
     "execute as @a[scores={topos_salio=1..}] run function topos:buzon/aviso_entrada",
 ])
 fn(C, "buzon/aviso_entrada", [
     "tag @s add topos_conocido",
     "scoreboard players reset @s topos_salio",
-    'execute if entity @s[tag=topos_sin_diario] run tellraw @s [{text:"El Cartógrafo: ",color:"gold"},{text:"¡Bienvenido! El buzón del Campamento te espera con el Diario de hoy.",color:"yellow"}]',
+    'execute if entity @s[tag=topos_sin_diario] run tellraw @s [{text:"El Cartógrafo: ",color:"gold"},{text:"¡Qué onda! Tu Diario de hoy está en el cofre que brilla de mi torre.",color:"yellow"}]',
 ])
 fn(C, "dia/segundo", [
     "execute at @e[type=minecraft:villager,tag=topos_cartografo] run particle minecraft:enchant ~ ~1.9 ~ 0.4 0.5 0.4 0.6 6",
@@ -1694,7 +1725,7 @@ fn(S, "semana1/hierro/quitar", ["$clear @s minecraft:iron_ingot $(n)"])
 fn(S, "semana1/hierro/completo", [
     "execute if entity @e[type=minecraft:marker,tag=topos_minas_origen] run function topos:minas/puerta/pozo/abrir",
     "execute unless entity @e[type=minecraft:marker,tag=topos_minas_origen] at @e[type=minecraft:marker,tag=topos_a_ascensor,limit=1] run function topos:abrir",
-    msg("@a", "¡El ascensor de la mina está reparado! El Pozo de Bajada quedó abierto.", "gold"),
+    msg("@a", "¡Arreglaron el ascensor de la mina! El Pozo de Bajada ya está abierto.", "gold"),
 ])
 
 # --- Oleadas de la sala del depósito ---------------------------------------------
@@ -1741,14 +1772,14 @@ fn(S, "semana1/oleada/siguiente", [
 fn(S, "semana1/oleada/reiniciar", [
     "kill @e[tag=topos_oleada_mob]",
     "scoreboard players set #oleada topos 0",
-    msg("@a", "Nadie quedó en la sala del depósito. Las oleadas se reiniciaron.", "red"),
+    msg("@a", "Se salieron todos de la sala del depósito, así que las oleadas empiezan de nuevo.", "red"),
 ])
 fn(S, "semana1/oleada/completar", [
     "execute at @e[type=minecraft:marker,tag=topos_a_oleada,limit=1] run " + summon_item("placa_2", 1, "~ ~1 ~", "Invulnerable:1b"),
     "execute at @e[type=minecraft:marker,tag=topos_a_oleada,limit=1] run " + summon_item("engranaje", 3, "~ ~1 ~", "Invulnerable:1b"),
     "execute at @e[type=minecraft:marker,tag=topos_a_oleada,limit=1] run summon minecraft:item ~ ~1 ~ {Item:{id:\"minecraft:iron_block\",count:4},Invulnerable:1b}",
     'title @a[distance=..60] title {text:"Depósito despejado",color:"gold"}',
-    msg("@a", "La sala del depósito está despejada: ahí quedó la Placa del Río. Quien la recoja abrirá el paso a las Vías.", "gold"),
+    msg("@a", "¡Limpiaron la sala del depósito! Ahí quedó la Placa del Río: quien la agarre abre el paso a las Vías.", "gold"),
 ])
 fn(S, "admin/oleadas_reiniciar", [
     "kill @e[tag=topos_oleada_mob]",
@@ -2112,7 +2143,7 @@ fn(S, "semana1/capataz/reiniciar", [
     "kill @e[tag=topos_cap_esbirro]",
     "kill @e[type=minecraft:marker,tag=topos_derrumbe]",
     "kill @e[type=minecraft:marker,tag=topos_embestida]",
-    msg("@a", "El Capataz Hueco volvió a las sombras. Inténtenlo de nuevo cuando estén listos.", "red"),
+    msg("@a", "El Capataz Hueco se regresó a las sombras. Tranquilos, respiren y vuelvan cuando estén listos.", "red"),
 ])
 fn(S, "semana1/capataz/victoria", [
     "scoreboard players set #capataz topos 0",
@@ -2730,7 +2761,7 @@ fn(S, "minas/capilla/revisar", [
 ])
 fn(S, "minas/capilla/abrir", [
     "scoreboard players set #capilla topos 1",
-    msg("@a", f"Las {len(M.PALANCAS)} palancas están arriba: se abrió la capilla escondida de las galerías.", "gold"),
+    msg("@a", f"Las {len(M.PALANCAS)} palancas están arriba: ¡se abrió la capilla escondida de las galerías!", "gold"),
     "function topos:minas/puerta/capilla/abrir",
     f"execute at {ORIGEN} positioned ~{CENTRO_PUERTA['capilla'][0]} ~{G + 1} ~{CENTRO_PUERTA['capilla'][2]} run playsound minecraft:block.vault.open_shutter master @a[distance=..40] ~ ~ ~ 2 0.7",
     f"execute at {ORIGEN} positioned ~{CENTRO_PUERTA['capilla'][0]} ~{G + 1} ~{CENTRO_PUERTA['capilla'][2]} run title @a[distance=..60] actionbar {{text:\"Algo de piedra se movió en las galerías...\",color:\"gold\"}}",
@@ -2791,7 +2822,7 @@ fn(S, "minas/punto", [
 fn(S, "minas/punto_fijar", [
     "tag @s add topos_punto_minas",
     "spawnpoint @s ~ ~ ~",
-    'title @s actionbar {text:"Reaparecerás aquí, ante la Puerta Sellada",color:"aqua"}',
+    'title @s actionbar {text:"Si caes, apareces aquí, frente a la Puerta Sellada",color:"aqua"}',
 ])
 
 # --- Bucle de las Minas (cada segundo) ---------------------------------------------------
@@ -2848,7 +2879,7 @@ fn(S, "admin/minas/reiniciar_todo", [
     f"tp @s {ORIGEN}",
     "execute at @s run function topos:admin/construir/minas",
     "scoreboard players set #minas_medir topos 0",
-    msg("@a", "Las Minas Olvidadas se están restaurando. Estarán listas en unos segundos.", "gold"),
+    msg("@a", "Estamos arreglando las Minas Olvidadas. Denle unos segunditos.", "gold"),
 ])
 fn(S, "admin/minas/ver_palancas", [
     "# Marca con partículas las palancas escondidas (solo las ve quien corre el comando)",
