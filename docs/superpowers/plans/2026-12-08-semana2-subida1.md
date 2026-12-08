@@ -153,7 +153,7 @@ def test_perlas():
 def test_set_marea():
     s = G.SETS["marea"]
     assert sum(s["armadura"]) == 24 and sum(s["dureza"]) == 18
-    assert sum(s["precio"]) == 40
+    assert s["precio"] == [20, 35, 27, 18]  # 100 Perlas por set (spec: Marea viva)
     b = fun("topos_core", "armaduras/bonus")
     for e in ("water_breathing", "dolphins_grace"):
         assert f"effect give @a[tag=topos_set_marea] minecraft:{e}" in b
@@ -171,7 +171,7 @@ def test_pescadora_por_dia():
 ```
 
 - [ ] **Step 2:** Correr → FAIL.
-- [ ] **Step 3:** `SETS["marea"]`: nombre "de Marea", color `#3FB8AF`, armadura `[4, 10, 7, 3]`, dureza `[4.5, 4.5, 4.5, 4.5]`, durabilidad `[520, 760, 710, 615]`, trim `{material:"minecraft:diamond",pattern:"minecraft:tide"}`, repara `minecraft:prismarine_crystals`, bonus "Set completo: Respiración, Gracia del delfín y +4 corazones", extra "Cada pieza: inmune a los rayos", precio `[8, 14, 11, 7]`. Cada intercambio pide `cost("perla_abisal", precio)` + la pieza de Cobre Cargado y da la pieza de Marea. Pescadora = aldeana `fisherman` nivel 5, nombre "La Pescadora" color `#3FB8AF`, `team join topos_npc`, misma plantilla `NPC_BASE`. Intercambios básicos (días 8 a 10): 6 bacalao crudo → 1 Perla; 3 Perlas → 1 Núcleo. `admin/dia/N`: ≥8 aparece; ≤7 se mata; =11 `habilitar_marea`; >11 la habilita si falta; <11 la deshabilita si estaba. `semana1/rayo` protege si hay cualquier pieza con `topos_set:"cobre"` **o** `topos_set:"marea"` (dos líneas). Ancla `pescadora` en `ANCLAS`; si no existe, `admin/dia/8` avisa en rojo al admin.
+- [ ] **Step 3:** `SETS["marea"]`: nombre "de Marea", color `#3FB8AF`, armadura `[4, 10, 7, 3]`, dureza `[4.5, 4.5, 4.5, 4.5]`, durabilidad `[520, 760, 710, 615]`, trim `{material:"minecraft:diamond",pattern:"minecraft:tide"}`, repara `minecraft:prismarine_crystals`, bonus "Set completo: Respiración, Gracia del delfín y +4 corazones", extra "Cada pieza: inmune a los rayos", precio `[20, 35, 27, 18]`. Cada intercambio pide `cost("perla_abisal", precio)` + la pieza de Cobre Cargado y da la pieza de Marea. Pescadora = aldeana `fisherman` nivel 5, nombre "La Pescadora" color `#3FB8AF`, `team join topos_npc`, misma plantilla `NPC_BASE`. Intercambio básico (días 8 a 10): 3 Perlas → 1 Núcleo (sin pescado: rompería el espejo del grupo). `admin/dia/N`: ≥8 aparece; ≤7 se mata; =11 `habilitar_marea`; >11 la habilita si falta; <11 la deshabilita si estaba. `semana1/rayo` protege si hay cualquier pieza con `topos_set:"cobre"` **o** `topos_set:"marea"` (dos líneas). Ancla `pescadora` en `ANCLAS`; si no existe, `admin/dia/8` avisa en rojo al admin.
 - [ ] **Step 4:** Correr → PASS.
 - [ ] **Step 5: Commit** `v0.10.3: la Pescadora y la armadura de Marea`.
 
@@ -239,6 +239,39 @@ def test_noche_de_marea():
 - [ ] **Step 3:** Empieza al caer la tarde (como `dia/luna`), una vez por día (`#mn_hecha`, que `semana2/al_cambiar_dia` pone en 0 cuando `#dia` es 10 o 12). Aviso en cursiva: "La marea sube… esta noche el agua no es segura." Nadie duerme. Durante la noche, cada 5 s por jugador fuera de las obras: niebla (partículas `minecraft:cloud` bajas) cerca del agua; si hay agua a ≤12 bloques y `#mn_total` < 30, aparece un ahogado desde el agua (`topos_mn_mob`, `#mn_total` +1); 1 de cada 4 veces una bruja a 10-14 bloques. Termina al amanecer (`#hora ls` ≥ 23000): restaura el sueño, quita `topos_mn_mob` que quede lejos de jugadores y avisa "La marea baja".
 - [ ] **Step 4:** Correr → PASS.
 - [ ] **Step 5: Commit** `v0.10.5: Noche de Marea`.
+
+### Task 6b: Marea viva (agregada: cambio del spec del 8 dic)
+
+**Files:**
+- Modify: `generar_datapacks.py` (core: `admin/ancla/remolino`; semana 2: `marea_viva/*`)
+- Test: `herramientas/test_semana2.py`
+
+**Interfaces:**
+- Consumes: `perla_abisal`, `#hora ls`, `marea_noche` (doble en la Noche de Marea).
+- Produces: anclas `topos_a_remolino` (varias); funciones `marea_viva/revisar`, `marea_viva/abrir`, `marea_viva/cerrar`, `marea_viva/almeja/poner`, `marea_viva/almeja/clic`, `marea_viva/gigante/clic`, `marea_viva/espejo`; `admin/marea_viva/abrir|cerrar`; scores `#perlas_total` (global), `topos_perlas` (por jugador, recibidas), `#mv_activa`, `#mv_marea` (Perlas de esta marea), `#mv_ultima`.
+
+- [ ] **Step 1: Tests**
+
+```python
+def test_marea_viva():
+    r = fun("topos_semana2", "marea_viva/revisar")
+    assert "unless score #dia topos matches 9.." in r.splitlines()[0]
+    a = fun("topos_semana2", "marea_viva/abrir")
+    assert "topos_a_remolino" in a and "#mv_ultima" in a
+    assert 'tellraw @a' in a and "Marea viva" in a
+    c = fun("topos_semana2", "marea_viva/almeja/clic")
+    assert "scoreboard players add #perlas_total topos" in c
+    g = fun("topos_semana2", "marea_viva/gigante/clic")
+    assert "topos_mv_g1" in g and "topos_mv_g2" in g  # dos jugadores en menos de 1 s
+    e = fun("topos_semana2", "marea_viva/espejo")
+    assert "topos_perlas" in e and "#perlas_total" in e
+    assert "kill @e[tag=topos_mv_almeja]" in fun("topos_semana2", "marea_viva/cerrar")
+```
+
+- [ ] **Step 2:** Correr → FAIL.
+- [ ] **Step 3:** Como dice el spec: desde el día 9, cada noche (`#hora ls` 12200..12900, una vez por noche) se elige un ancla de remolino al azar distinta de la anterior (`#mv_ultima`); aviso con X y Z; partículas de remolino; en el fondo (bajando desde la superficie hasta el primer sólido, tope 24) 3 almejas (`item_display` + `interaction`, 1 Perla) y 1 gigante (2 Perlas, dos clics de jugadores distintos con <1 s de diferencia); doble en la Noche de Marea; hasta 4 ahogados rondando (8 en la Noche de Marea); barra de jefe "Marea viva: N Perlas"; al amanecer se borra todo. Espejo: cada segundo, a cada jugador conectado con `topos_perlas` < `#perlas_total` se le da la diferencia y se iguala. Sin ancla de remolino: aviso rojo al admin una vez por noche.
+- [ ] **Step 4:** Correr → PASS.
+- [ ] **Step 5: Commit** `Marea viva`.
 
 ### Task 7: Motor de escultura común y cadena de obra genérica
 
