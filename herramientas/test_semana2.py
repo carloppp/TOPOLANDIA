@@ -501,6 +501,48 @@ def test_templo_niveles_nucleo_oleadas_sello_y_reaparicion():
     assert f"positioned ~{gx} ~{gy} ~{gz} run spawnpoint @a" in fun("topos_semana2", "templo/guardian/completar")
 
 
+def test_madre_del_pantano():
+    assert "topos:semana2/tick" in archivo("topos_semana2", "data/minecraft/tags/function/tick.json")
+    t = fun("topos_semana2", "semana2/tick")
+    assert "if score #madre topos matches 1 run function topos:templo/madre/tick" in t
+    # Se despierta en la Cámara el día 14, con Huesos limpio, cuando alguien llega al centro
+    r = fun("topos_semana2", "templo/madre/revisar")
+    assert "unless score #dia topos matches 14.." in r.splitlines()[0]
+    assert "#nv_huesos topos matches 1" in r and "distance=..14" in r and "topos:templo/madre/despertar" in r
+    assert "function topos:templo/madre/revisar" in fun("topos_semana2", "semana2/segundo")
+    # Vida: una reserva en scoreboard, 144 por jugador (1.440 para 10), con mínimo
+    i = fun("topos_semana2", "templo/madre/iniciar")
+    assert "scoreboard players set #k topos 144" in i and "#madre_vida topos *= #k topos" in i
+    assert "bossbar set topos:madre visible true" in i
+    inv = fun("topos_semana2", "templo/madre/invocar")
+    assert "summon minecraft:witch" in inv and '{id:"minecraft:scale",base:3' in inv
+    assert "Passengers:[" in inv and "block_display" in inv           # vestido de raíces y hojas
+    assert "team join topos_madre" in inv
+    v = fun("topos_semana2", "templo/madre/vida")
+    assert "data modify entity @s Health set value 1024f" in v
+    tk = fun("topos_semana2", "templo/madre/tick")
+    assert "#madre_vida topos matches ..0 run return run function topos:templo/madre/victoria" in tk
+    c4 = fun("topos_semana2", "templo/madre/cada4")
+    assert "#madre_fase topos matches 1 if score #pct topos matches ..66 run return run function topos:templo/madre/fase2" in c4
+    assert "#madre_fase topos matches 2 if score #pct topos matches ..33 run return run function topos:templo/madre/fase3" in c4
+    # Fase 1: brujas; fase 2: inunda zonas marcadas (y las vacía); fase 3: dos copias falsas
+    assert "summon minecraft:witch" in fun("topos_semana2", "templo/madre/brujas")
+    assert "minecraft:water replace minecraft:air" in fun("topos_semana2", "templo/madre/zona_inundar")
+    assert "minecraft:air replace minecraft:water" in fun("topos_semana2", "templo/madre/zona_vaciar")
+    f3 = fun("topos_semana2", "templo/madre/fase3")
+    assert f3.count("function topos:templo/madre/copia") == 2
+    assert "topos_madre_copia" in fun("topos_semana2", "templo/madre/copia")
+    re_ = fun("topos_semana2", "templo/madre/reiniciar")
+    assert "function topos:templo/madre/zona_vaciar" in re_ and "kill @e[tag=topos_madre_esbirro]" in re_
+    # Victoria: Fragmento de Marea real, marca de vencida y recompensa por jugador
+    vic = fun("topos_semana2", "templo/madre/victoria")
+    assert "fragmento_marea" in vic and "scoreboard players set #madre_vencida topos 1" in vic
+    assert "function topos:templo/madre/recompensa" in vic
+    assert 'topos:"fragmento_marea"' in G.ITEMS["fragmento_marea"][1]["minecraft:custom_data"]
+    assert "topos:templo/madre/iniciar" in fun("topos_semana2", "admin/jefe/madre")
+    assert "topos:templo/madre/reiniciar" in fun("topos_semana2", "admin/jefe/madre_cancelar")
+
+
 def main():
     filtro = sys.argv[1] if len(sys.argv) > 1 else ""
     pruebas = [(n, f) for n, f in sorted(globals().items()) if n.startswith("test_") and filtro in n]

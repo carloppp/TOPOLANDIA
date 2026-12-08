@@ -16,7 +16,7 @@ import sys
 import zipfile
 
 FORMATO = 121
-VERSION = "0.10.19"
+VERSION = "0.10.20"
 
 PACKS = {}
 
@@ -135,6 +135,17 @@ item("fragmento_piedra", "minecraft:paper", {
     "minecraft:lore": lore(("Primer fragmento de la Llave de Topos.", "gray"),
                            ("Lo soltó el Capataz Hueco.", "gray")),
     "minecraft:custom_data": '{topos:"fragmento_piedra"}',
+    "minecraft:max_stack_size": "1",
+    "minecraft:enchantment_glint_override": "true",
+    "minecraft:rarity": '"epic"',
+    "minecraft:damage_resistant": '{types:"#minecraft:is_fire"}',
+})
+item("fragmento_marea", "minecraft:paper", {
+    "minecraft:item_name": txt("Fragmento de Marea", "dark_aqua", bold=True),
+    "minecraft:item_model": '"minecraft:heart_of_the_sea"',
+    "minecraft:lore": lore(("Segundo fragmento de la Llave de Topos.", "gray"),
+                           ("Lo soltó la Madre del Pantano.", "gray")),
+    "minecraft:custom_data": '{topos:"fragmento_marea"}',
     "minecraft:max_stack_size": "1",
     "minecraft:enchantment_glint_override": "true",
     "minecraft:rarity": '"epic"',
@@ -548,6 +559,7 @@ AYUDA = [
     ("Semana 2: poner a la Pescadora en el muelle del estanque", "topos:npc/pescadora/al_muelle"),
     ("Semana 2: construir el Templo Ahogado (en el pantano, en tus pies)", "topos:admin/construir/templo"),
     ("Semana 2: entrada y reja del Templo, Guardián, reiniciar", "topos:admin/templo/"),
+    ("Semana 2: la Madre del Pantano (iniciar o cancelar)", "topos:admin/jefe/madre"),
     ("Semana 2: ir al Templo", "topos:admin/construir/ir_templo"),
     ("Semana 2: cancelar una obra", "topos:admin/construir/cancelar_"),
     ("Día 11: habilitar armadura de Marea", "topos:admin/habilitar_marea"),
@@ -4030,6 +4042,8 @@ fn(S2, "templo/reiniciar", [
     "function topos:templo/nivel/raices/rearmar",
     "function topos:templo/nivel/lodo/rearmar",
     "function topos:templo/nivel/huesos/rearmar",
+    "execute if score #madre topos matches 1 run function topos:templo/madre/reiniciar",
+    "scoreboard players set #madre_vencida topos 0",
 ])
 fn(S2, "admin/templo/reiniciar", ["function topos:templo/reiniciar", msg("@s", "Templo rearmado: llaves, Cripta, Guardián y los núcleos de los niveles.", "green")])
 fn(S2, "admin/templo/guardian", ["function topos:templo/guardian/invocar"])
@@ -4204,6 +4218,279 @@ S2_DIA += ["kill @e[tag=topos_rotulo_marea]",
 
 
 # (aquí van las secciones de la semana 2; al final, _cerrar_semana2() escribe load/segundo/al_cambiar_dia)
+
+
+# --- La Madre del Pantano (jefe del Templo, en la Cámara) --------------------------------------------------
+# Bruja gigante (escala 3) con vestido de raíces y hojas (block displays que van montados en ella). Su vida es una
+# reserva en scoreboard (144 por jugador en la Cámara, 1.440 para 10), como el Capataz: el cuerpo se cura a tope
+# cada tick y la diferencia se resta de la reserva. Fase I (100-66 %): invoca brujas. Fase II (66-33 %): el
+# estanque sube en zonas marcadas bajo los jugadores (agua que se pone y se quita). Fase III (<33 %): dos copias
+# falsas, las tres brillan y cada 15 s la verdadera cambia de lugar con una copia.
+ARENA_M = "@e[type=minecraft:marker,tag=topos_a_nivel_camara,limit=1]"
+MADRE = "@e[type=minecraft:witch,tag=topos_madre,limit=1]"
+_MCX, _MCY, _MCZ = TP.NIVELES_PROFUNDOS["camara"][:3]
+tag_fn(S2, "minecraft", "tick", ["topos:semana2/tick"])
+fn(S2, "semana2/tick", ["execute if score #madre topos matches 1 run function topos:templo/madre/tick"])
+S2_LOAD += [
+    "scoreboard players set #4 topos 4",
+    "scoreboard players set #100 topos 100",
+    "execute unless score #madre topos matches 0.. run scoreboard players set #madre topos 0",
+    "execute unless score #madre_vencida topos matches 0.. run scoreboard players set #madre_vencida topos 0",
+    "team add topos_madre",
+    "team modify topos_madre friendlyFire false",
+    'bossbar add topos:madre {text:"La Madre del Pantano",color:"dark_green"}',
+    "bossbar set topos:madre style notched_10",
+    "bossbar set topos:madre visible false",
+]
+_VESTIDO = (
+    'Passengers:[{id:"minecraft:block_display",block_state:{Name:"minecraft:mangrove_roots"},Tags:["topos_madre_vestido"],'
+    "transformation:{left_rotation:[0f,0f,0f,1f],right_rotation:[0f,0f,0f,1f],translation:[-1.2f,-5.6f,-1.2f],scale:[2.4f,4.2f,2.4f]}},"
+    '{id:"minecraft:block_display",block_state:{Name:"minecraft:mangrove_leaves"},Tags:["topos_madre_vestido"],'
+    "transformation:{left_rotation:[0f,0f,0f,1f],right_rotation:[0f,0f,0f,1f],translation:[-1.6f,-1.6f,-1.6f],scale:[3.2f,1.3f,3.2f]}},"
+    '{id:"minecraft:block_display",block_state:{Name:"minecraft:vine"},Tags:["topos_madre_vestido"],'
+    "transformation:{left_rotation:[0f,0f,0f,1f],right_rotation:[0f,0f,0f,1f],translation:[-1.3f,-4.5f,-1.3f],scale:[2.6f,3f,2.6f]}}]"
+)
+
+
+def _bruja_madre(tags, vida, extra=""):
+    return ('summon minecraft:witch ~ ~ ~ {CustomName:' + txt("La Madre del Pantano", "dark_green", bold=True)
+            + ',CustomNameVisible:1b,PersistenceRequired:1b,CanPickUpLoot:0b,DeathLootTable:"minecraft:empty",'
+            f"Tags:{tags},{extra}"
+            f'attributes:[{{id:"minecraft:max_health",base:{vida}}},{{id:"minecraft:scale",base:3}},'
+            '{id:"minecraft:knockback_resistance",base:1.0},{id:"minecraft:armor",base:12},'
+            '{id:"minecraft:movement_speed",base:0.3},{id:"minecraft:follow_range",base:48},'
+            f'{{id:"minecraft:step_height",base:1.5}}],Health:{vida}f,{_VESTIDO}}}')
+
+
+fn(S2, "admin/jefe/madre", [
+    "execute if score #madre topos matches 1 run return run " + msg("@s", "La Madre ya está en combate.", "red"),
+    f"execute unless entity {ARENA_M} run return run " + msg("@s", "No encuentro la Cámara de la Madre (construye el Templo o acércate).", "red"),
+    f"execute at {ARENA_M} run function topos:templo/madre/iniciar",
+])
+fn(S2, "admin/jefe/madre_cancelar", ["function topos:templo/madre/reiniciar", msg("@s", "Combate de la Madre cancelado.", "green")])
+fn(S2, "templo/madre/revisar", [
+    "execute unless score #dia topos matches 14.. run return 0",
+    "execute if score #madre topos matches 1 run return 0",
+    "execute if score #madre_vencida topos matches 1 run return 0",
+    "execute unless score #nv_huesos topos matches 1 run return 0",
+    f"execute at {ARENA_M} if entity @a[distance=..14,gamemode=!spectator,gamemode=!creative] run function topos:templo/madre/despertar",
+])
+fn(S2, "templo/madre/despertar", [
+    f'tellraw @a [{PREFIX},{{selector:"@p[distance=..14,gamemode=!spectator,gamemode=!creative]",color:"aqua"}},'
+    '{text:" se acercó al estanque y despertó a la Madre del Pantano.",color:"dark_green"}]',
+    "function topos:templo/madre/iniciar",
+])
+fn(S2, "templo/madre/iniciar", [
+    "# Corre en el ancla de la Cámara",
+    "function topos:templo/madre/limpiar",
+    "execute store result score #jug topos if entity @a[distance=..45,gamemode=!spectator]",
+    "scoreboard players operation #madre_vida topos = #jug topos",
+    "scoreboard players set #k topos 144",
+    "scoreboard players operation #madre_vida topos *= #k topos",
+    "execute if score #madre_vida topos matches ..431 run scoreboard players set #madre_vida topos 432",
+    "scoreboard players operation #madre_vmax topos = #madre_vida topos",
+    "function topos:templo/madre/invocar",
+    "scoreboard players set #madre topos 1",
+    "scoreboard players set #madre_fase topos 1",
+    "scoreboard players set #madre_vacio topos 0",
+    "scoreboard players set #madre_t topos 0",
+    "scoreboard players set #cd_brujas topos 100",
+    "scoreboard players set #cd_zona topos 40",
+    "scoreboard players set #cd_cambio topos 300",
+    "execute store result bossbar topos:madre max run scoreboard players get #madre_vmax topos",
+    "execute store result bossbar topos:madre value run scoreboard players get #madre_vida topos",
+    'bossbar set topos:madre name {text:"La Madre del Pantano · Fase I",color:"dark_green",bold:true}',
+    "bossbar set topos:madre color green",
+    "bossbar set topos:madre players @a[distance=..50]",
+    "bossbar set topos:madre visible true",
+    "title @a[distance=..50] times 10 70 20",
+    'title @a[distance=..50] title {text:"La Madre del Pantano",color:"dark_green",bold:true}',
+    'title @a[distance=..50] subtitle {text:"Nadie sale de mi agua",color:"gray",italic:true}',
+    "playsound minecraft:entity.elder_guardian.curse hostile @a[distance=..50] ~ ~ ~ 1 0.6",
+    "playsound minecraft:entity.witch.celebrate hostile @a[distance=..50] ~ ~ ~ 1 0.5",
+    "particle minecraft:sculk_soul ~ ~2 ~ 2 2 2 0.05 120 force",
+])
+fn(S2, "templo/madre/invocar", [
+    _bruja_madre('["topos_jefe","topos_s2_jefe","topos_madre"]', 1024),
+    "team join topos_madre @e[tag=topos_madre,team=!topos_madre]",
+])
+fn(S2, "templo/madre/copia", [
+    "# Corre donde está la Madre: una copia brillante con poca vida (no resta de la reserva)",
+    _bruja_madre('["topos_madre_copia","topos_madre_esbirro"]', 60, "Glowing:1b,"),
+    "team join topos_madre @e[tag=topos_madre_copia,team=!topos_madre]",
+    "particle minecraft:large_smoke ~ ~2 ~ 1 2 1 0.05 60 force",
+])
+fn(S2, "templo/madre/tick", [
+    "scoreboard players set #cerca topos 0",
+    f"execute at {ARENA_M} if entity @a[distance=..45,gamemode=!spectator] run scoreboard players set #cerca topos 1",
+    "execute if score #cerca topos matches 0 run return run function topos:templo/madre/sin_jugadores",
+    "scoreboard players set #madre_vacio topos 0",
+    "# Si desapareció sin morir, vuelve al centro con la vida que tenía",
+    f"execute unless entity {MADRE} at {ARENA_M} run function topos:templo/madre/invocar",
+    f"execute as {MADRE} run function topos:templo/madre/vida",
+    "execute if score #madre_vida topos matches ..0 run return run function topos:templo/madre/victoria",
+    "scoreboard players add #madre_t topos 1",
+    "scoreboard players operation #m topos = #madre_t topos",
+    "scoreboard players operation #m topos %= #4 topos",
+    "execute if score #m topos matches 0 run function topos:templo/madre/cada4",
+    "execute as @e[type=minecraft:marker,tag=topos_madre_zona] at @s run function topos:templo/madre/zona_tick",
+    "scoreboard players remove #cd_brujas topos 1",
+    "scoreboard players remove #cd_zona topos 1",
+    "scoreboard players remove #cd_cambio topos 1",
+    f"execute if score #cd_brujas topos matches ..0 at {ARENA_M} run function topos:templo/madre/brujas",
+    "execute if score #madre_fase topos matches 2.. if score #cd_zona topos matches ..0 run function topos:templo/madre/zonas",
+    "execute if score #madre_fase topos matches 3 if score #cd_cambio topos matches ..0 run function topos:templo/madre/cambio",
+])
+fn(S2, "templo/madre/vida", [
+    "execute store result score #hp topos run data get entity @s Health",
+    "scoreboard players set #d topos 1024",
+    "scoreboard players operation #d topos -= #hp topos",
+    "scoreboard players operation #madre_vida topos -= #d topos",
+    "execute if score #d topos matches 1.. run data modify entity @s Health set value 1024f",
+])
+fn(S2, "templo/madre/cada4", [
+    "team join topos_madre @e[tag=topos_madre,team=!topos_madre]",
+    "team join topos_madre @e[tag=topos_madre_esbirro,team=!topos_madre]",
+    "# Vestidos que se quedaron sin bruja (una copia murió) desaparecen",
+    "execute as @e[type=minecraft:block_display,tag=topos_madre_vestido] unless function topos:templo/madre/montado run kill @s",
+    "execute store result bossbar topos:madre value run scoreboard players get #madre_vida topos",
+    f"execute at {ARENA_M} run bossbar set topos:madre players @a[distance=..50]",
+    f"execute as {MADRE} at @s unless entity @e[type=minecraft:marker,tag=topos_a_nivel_camara,distance=..34] run tp @s {ARENA_M}",
+    "scoreboard players operation #pct topos = #madre_vida topos",
+    "scoreboard players operation #pct topos *= #100 topos",
+    "scoreboard players operation #pct topos /= #madre_vmax topos",
+    "execute if score #madre_fase topos matches 1 if score #pct topos matches ..66 run return run function topos:templo/madre/fase2",
+    "execute if score #madre_fase topos matches 2 if score #pct topos matches ..33 run return run function topos:templo/madre/fase3",
+])
+fn(S2, "templo/madre/montado", ["execute on vehicle run return 1", "return fail"])
+fn(S2, "templo/madre/fase2", [
+    "scoreboard players set #madre_fase topos 2",
+    "scoreboard players set #cd_zona topos 20",
+    'bossbar set topos:madre name {text:"La Madre del Pantano · Fase II",color:"dark_aqua",bold:true}',
+    "bossbar set topos:madre color blue",
+    f"execute at {ARENA_M} run title @a[distance=..50] title {{text:\"¡El estanque sube!\",color:\"dark_aqua\"}}",
+    f"execute at {ARENA_M} run title @a[distance=..50] subtitle {{text:\"Salgan de las zonas que gotean\",color:\"gray\"}}",
+    f"execute at {ARENA_M} run playsound minecraft:ambient.underwater.enter hostile @a[distance=..50] ~ ~ ~ 2 0.6",
+])
+fn(S2, "templo/madre/fase3", [
+    "scoreboard players set #madre_fase topos 3",
+    "scoreboard players set #cd_cambio topos 300",
+    'bossbar set topos:madre name {text:"La Madre del Pantano · Fase III",color:"dark_purple",bold:true}',
+    "bossbar set topos:madre color purple",
+    f"data merge entity {MADRE} {{Glowing:1b}}",
+    f"execute at {MADRE} run function topos:templo/madre/copia",
+    f"execute at {MADRE} run function topos:templo/madre/copia",
+    f"execute at {ARENA_M} run title @a[distance=..50] title {{text:\"¿Cuál es la verdadera?\",color:\"dark_purple\"}}",
+    f"execute at {ARENA_M} run playsound minecraft:entity.illusioner.mirror_move hostile @a[distance=..50] ~ ~ ~ 2 0.7",
+])
+fn(S2, "templo/madre/brujas", [
+    "# Corre en el ancla de la Cámara. Tope: 6 brujas a la vez",
+    "execute if score #madre_fase topos matches 1 run scoreboard players set #cd_brujas topos 400",
+    "execute if score #madre_fase topos matches 2 run scoreboard players set #cd_brujas topos 360",
+    "execute if score #madre_fase topos matches 3 run scoreboard players set #cd_brujas topos 320",
+    "execute store result score #n topos if entity @e[type=minecraft:witch,tag=topos_madre_esbirro,tag=!topos_madre_copia]",
+    "execute if score #n topos matches 6.. run return 0",
+    'execute positioned ~10 ~ ~-6 run summon minecraft:witch ~ ~ ~ {PersistenceRequired:1b,Tags:["topos_madre_esbirro","topos_visto"]}',
+    'execute positioned ~-10 ~ ~-6 run summon minecraft:witch ~ ~ ~ {PersistenceRequired:1b,Tags:["topos_madre_esbirro","topos_visto"]}',
+    'execute if score #jug topos matches 5.. positioned ~ ~ ~8 run summon minecraft:witch ~ ~ ~ {PersistenceRequired:1b,Tags:["topos_madre_esbirro","topos_visto"]}',
+    "team join topos_madre @e[tag=topos_madre_esbirro,team=!topos_madre]",
+    "particle minecraft:witch ~ ~1 ~ 8 1 8 0 80 force",
+    "playsound minecraft:entity.witch.celebrate hostile @a[distance=..50] ~ ~ ~ 1 0.8",
+])
+fn(S2, "templo/madre/zonas", [
+    "# Marca hasta 2 zonas bajo jugadores fuera del estanque central (a 13 o más de su centro)",
+    "execute if score #madre_fase topos matches 2 run scoreboard players set #cd_zona topos 140",
+    "execute if score #madre_fase topos matches 3 run scoreboard players set #cd_zona topos 100",
+    f"execute at {TEMPLO_ORIG} positioned ~{_MCX} ~{_MCY} ~{_MCZ} as @a[distance=13..40,gamemode=!spectator,gamemode=!creative,sort=random,limit=2] "
+    "at @s align xyz positioned ~0.5 ~ ~0.5 unless entity @e[type=minecraft:marker,tag=topos_madre_zona,distance=..5] "
+    "unless block ~ ~-1 ~ minecraft:water "
+    'run summon minecraft:marker ~ ~ ~ {Tags:["topos_madre_zona"]}',
+])
+fn(S2, "templo/madre/zona_tick", [
+    "# Como el marcador de la zona: 3 s de aviso, después agua 7 s, y se vacía",
+    "scoreboard players add @s topos 1",
+    "execute if score @s topos matches ..59 run particle minecraft:falling_water ~ ~3 ~ 1.6 0.3 1.6 0 12",
+    "execute if score @s topos matches ..59 run particle minecraft:splash ~ ~0.2 ~ 1.8 0 1.8 0 10",
+    "execute if score @s topos matches 60 run function topos:templo/madre/zona_inundar",
+    "execute if score @s topos matches 200.. run function topos:templo/madre/zona_vaciar",
+])
+fn(S2, "templo/madre/zona_inundar", [
+    "fill ~-2 ~ ~-2 ~2 ~ ~2 minecraft:water replace minecraft:air",
+    "playsound minecraft:entity.generic.splash hostile @a[distance=..20] ~ ~ ~ 2 0.6",
+    "particle minecraft:bubble_column_up ~ ~0.5 ~ 2 0.5 2 0.1 80 force",
+    "execute as @a[distance=..3,gamemode=!spectator,gamemode=!creative] run damage @s 8 minecraft:drown",
+    "effect give @a[distance=..3,gamemode=!spectator,gamemode=!creative] minecraft:slowness 4 2",
+])
+fn(S2, "templo/madre/zona_vaciar", [
+    "# Como el marcador de la zona",
+    "fill ~-3 ~ ~-3 ~3 ~ ~3 minecraft:air replace minecraft:water",
+    "kill @s",
+])
+fn(S2, "templo/madre/cambio", [
+    "# La verdadera cambia de lugar con una copia; si faltan copias, aparecen de nuevo",
+    "scoreboard players set #cd_cambio topos 300",
+    "execute store result score #nc topos if entity @e[type=minecraft:witch,tag=topos_madre_copia]",
+    f"execute if score #nc topos matches ..1 at {MADRE} run function topos:templo/madre/copia",
+    f"execute if score #nc topos matches ..0 at {MADRE} run function topos:templo/madre/copia",
+    "tag @e[type=minecraft:witch,tag=topos_madre_copia,sort=random,limit=1] add topos_mc_sel",
+    f'execute at {MADRE} run summon minecraft:marker ~ ~ ~ {{Tags:["topos_mc_tmp"]}}',
+    f"execute as {MADRE} at @e[type=minecraft:witch,tag=topos_mc_sel,limit=1] run tp @s ~ ~ ~",
+    "execute as @e[type=minecraft:witch,tag=topos_mc_sel] at @e[type=minecraft:marker,tag=topos_mc_tmp,limit=1] run tp @s ~ ~ ~",
+    "execute as @e[type=minecraft:witch,tag=topos_madre_copia] at @s run particle minecraft:large_smoke ~ ~2 ~ 1 2 1 0.05 40 force",
+    f"execute at {MADRE} run particle minecraft:large_smoke ~ ~2 ~ 1 2 1 0.05 40 force",
+    "tag @e[tag=topos_mc_sel] remove topos_mc_sel",
+    "kill @e[type=minecraft:marker,tag=topos_mc_tmp]",
+    f"execute at {ARENA_M} run playsound minecraft:entity.illusioner.mirror_move hostile @a[distance=..50] ~ ~ ~ 2 0.9",
+])
+fn(S2, "templo/madre/limpiar", [
+    "execute as @e[type=minecraft:marker,tag=topos_madre_zona] at @s run function topos:templo/madre/zona_vaciar",
+    "kill @e[tag=topos_madre]",
+    "kill @e[tag=topos_madre_esbirro]",
+    "kill @e[type=minecraft:block_display,tag=topos_madre_vestido]",
+    "kill @e[type=minecraft:marker,tag=topos_mc_tmp]",
+])
+fn(S2, "templo/madre/sin_jugadores", [
+    "scoreboard players add #madre_vacio topos 1",
+    "execute if score #madre_vacio topos matches 600.. run function topos:templo/madre/reiniciar",
+])
+fn(S2, "templo/madre/reiniciar", [
+    "scoreboard players set #madre topos 0",
+    "bossbar set topos:madre visible false",
+    "function topos:templo/madre/zona_vaciar_todas",
+    "kill @e[tag=topos_madre]",
+    "kill @e[tag=topos_madre_esbirro]",
+    "kill @e[type=minecraft:block_display,tag=topos_madre_vestido]",
+    msg("@a", "La Madre del Pantano se hundió en su estanque. Respiren, curen y vuelvan cuando estén listos.", "red"),
+])
+fn(S2, "templo/madre/zona_vaciar_todas", [
+    "execute as @e[type=minecraft:marker,tag=topos_madre_zona] at @s run function topos:templo/madre/zona_vaciar",
+])
+fn(S2, "templo/madre/victoria", [
+    "scoreboard players set #madre topos 0",
+    "scoreboard players set #madre_vencida topos 1",
+    "bossbar set topos:madre visible false",
+    f"execute at {MADRE} run particle minecraft:explosion_emitter ~ ~2 ~ 1 1 1 0 3 force",
+    "function topos:templo/madre/limpiar",
+    "title @a times 10 100 30",
+    'title @a title {text:"¡La Madre del Pantano cayó!",color:"dark_aqua",bold:true}',
+    'title @a subtitle {text:"Segundo fragmento de la Llave de Topos",color:"gray"}',
+    "execute as @a at @s run playsound minecraft:ui.toast.challenge_complete master @s ~ ~ ~ 1 1",
+    f"execute at {ARENA_M} as @a[distance=..50,gamemode=!spectator] run function topos:templo/madre/recompensa",
+    f"execute at {ARENA_M} run " + summon_item("fragmento_marea", 1, "~ ~1 ~", "Invulnerable:1b,Glowing:1b,PickupDelay:40"),
+    f"execute at {ARENA_M} run particle minecraft:totem_of_undying ~ ~1 ~ 1 1 1 0.5 200 force",
+    msg("@a", "Del fondo del Templo sube calor. Alguien está forjando en la Grieta... El Forjador de Ceniza ya viene.", "gold"),
+])
+fn(S2, "templo/madre/recompensa", [
+    give("nucleo_mar", 3),
+    give("perla_abisal", 10),
+    "xp add @s 20 levels",
+    msg("@s", "Recibiste 3 Núcleos de Mar, 10 Perlas Abisales y 20 niveles.", "green"),
+])
+S2_SEGUNDO += ["function topos:templo/madre/revisar"]
+S2_DIA += [
+    "execute unless score #dia topos matches 14.. if score #madre topos matches 1 run function topos:templo/madre/reiniciar",
+    "execute unless score #dia topos matches 14.. run scoreboard players set #madre_vencida topos 0",
+]
 
 
 def _cerrar_semana2():

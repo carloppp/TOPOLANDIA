@@ -9,7 +9,7 @@ Campaña cooperativa de 3 semanas para **Minecraft Java 26.3** (formato de datap
 | `topos_semana2` | Pescadora, armadura de Marea, Perlas Abisales, Señales de la semana 2, Noche de Marea, Marea viva y el Templo Ahogado (alas, Guardián Mohoso, niveles profundos) | Días 8 a 14 (`admin/dia/8` lo activa) |
 | `topos_semana3` | Fortaleza de Ceniza, Señor de la Grieta, Forjador y armadura de Ceniza | Día 15 (en desarrollo) |
 
-Versión actual: **0.10.19**.
+Versión actual: **0.10.20**.
 
 ## Estructura del repositorio
 
@@ -42,8 +42,8 @@ Eso crea `salida/topos_core.zip`, `salida/topos_semana1.zip` y `salida/topos_sem
 3. La Pescadora se pone sola en el muelle del estanque del Campamento (`npc/pescadora/al_muelle` la recoloca). La Marea viva no lleva anclas: cada noche busca sola agua honda cerca de un jugador.
 4. Pararse en el pantano y correr `admin/construir/templo` (mide el suelo solo; tarda un par de minutos). Al terminar, el Diario ya tiene las coordenadas.
 5. La entrada del frontón (barreras) y la reja del Atrio quedan cerradas hasta `admin/dia/14`, que las abre.
-6. Adentro, el día 14: Atrio → dos alas (media llave cada una) → Cripta del Guardián Mohoso → Raíces → Lodo → Huesos (Pescador Hueco) → Cámara de la Madre. Cada nivel despierta cuando alguien llega a su núcleo: tres oleadas, y al limpiarlo se abre la bajada al siguiente y la reaparición del grupo baja con ellos.
-7. Atajos: `admin/templo/abrir_reja` y `cerrar_reja` (entrada y reja juntas), `admin/templo/reiniciar` (rearma todo), `admin/templo/guardian`, `admin/templo/nivel/<raices|lodo|huesos>/limpiar` y `rearmar`, `admin/construir/cancelar_<obra>`.
+6. Adentro, el día 14: Atrio → dos alas (media llave cada una) → Cripta del Guardián Mohoso → Raíces → Lodo → Huesos (Pescador Hueco) → Cámara de la Madre. Cada nivel despierta cuando alguien llega a su núcleo: tres oleadas, y al limpiarlo se abre la bajada al siguiente y la reaparición del grupo baja con ellos. En la Cámara, la Madre del Pantano despierta cuando alguien llega al estanque (con Huesos limpio); al caer suelta el Fragmento de Marea.
+7. Atajos: `admin/templo/abrir_reja` y `cerrar_reja` (entrada y reja juntas), `admin/templo/reiniciar` (rearma todo), `admin/templo/guardian`, `admin/templo/nivel/<raices|lodo|huesos>/limpiar` y `rearmar`, `admin/jefe/madre` y `madre_cancelar`, `admin/construir/cancelar_<obra>`.
 
 ## Las Minas Olvidadas
 
