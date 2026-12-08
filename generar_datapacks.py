@@ -16,7 +16,7 @@ import sys
 import zipfile
 
 FORMATO = 121
-VERSION = "0.9.6"
+VERSION = "0.9.8"
 
 PACKS = {}
 
@@ -268,6 +268,7 @@ fn(C, "load", [
     "scoreboard players set #2 topos 2",
     "scoreboard players set #1000 topos 1000",
     "scoreboard objectives add topos_alt dummy",
+    "scoreboard objectives add topos_diario dummy",
     "scoreboard players set #4 topos 4",
     "scoreboard players set #64 topos 64",
     "scoreboard players set #160 topos 160",
@@ -482,10 +483,10 @@ fn(C, "npc/cartografo/aparecer", [
     f'summon minecraft:villager ~ ~ ~ {{{NPC_BASE},CustomName:{txt("El Cartógrafo", "gold", bold=True)},'
     'Tags:["topos_npc","topos_cartografo"],Offers:{Recipes:[]},'
     'VillagerData:{type:"minecraft:plains",profession:"minecraft:cartographer",level:5}}',
-    'summon minecraft:interaction ~ ~ ~ {width:1.0f,height:2.2f,response:1b,Tags:["topos_npc","topos_cartografo"]}',
     "team join topos_npc @e[tag=topos_cartografo,distance=..1]",
+    "function topos:npc/cartografo/ofertas",
     'summon minecraft:text_display ~ ~2.8 ~ {Tags:["topos_npc","topos_cartografo"],billboard:"center",'
-    'text:[{text:"✦ Diario del día ✦",color:"gold",bold:true},{text:"\\nClic derecho",color:"gray",bold:false}],'
+    'text:[{text:"✦ Diario del día ✦",color:"gold",bold:true},{text:"\\nGratis: cambia tu Diario viejo",color:"gray",bold:false}],'
     'background:1073741824,shadow:1b}',
 ])
 js(C, "data/topos/advancement/npc/cartografo.json", {
@@ -495,9 +496,9 @@ js(C, "data/topos/advancement/npc/cartografo.json", {
 })
 fn(C, "npc/cartografo/hablar", [
     "advancement revoke @s only topos:npc/cartografo",
-    "function topos:npc/cartografo/dar_libro",
-    'title @s actionbar {text:"✦ El Cartógrafo actualizó tu Diario ✦",color:"gold"}',
-    "playsound minecraft:item.book.page_turn master @s ~ ~ ~ 1 1",
+    "# El Diario se consigue con un intercambio: el comercio siempre ofrece el del día",
+    "function topos:npc/cartografo/ofertas",
+    "execute unless items entity @s container.* *[minecraft:custom_data~{topos:\"diario\"}] unless score @s topos_diario matches 1.. run function topos:npc/cartografo/primer_diario",
     "execute at @e[type=minecraft:villager,tag=topos_cartografo,limit=1,sort=nearest] run particle minecraft:enchant ~ ~1.6 ~ 0.5 0.6 0.5 1 40",
 ])
 fn(C, "npc/cartografo/progreso", [
@@ -1161,14 +1162,14 @@ DIAS = {
         "Si aguantan hasta el amanecer sin morir, habrá recompensa.",
     ]),
     6: ("Sábado 19", "Preparación", [
-        "Encontré la Bocamina de las Minas Olvidadas. Les marqué el camino en el chat.",
-        "El ascensor está roto: llévenle 64 lingotes de hierro para abrir el Pozo de Bajada.",
-        "Abajo hay 16 palancas escondidas en las galerías y tres placas que abren la Puerta Sellada. Mañana bajamos: preparen comida, armadura y antorchas.",
+        "Encontré la Bocamina de las Minas Olvidadas. Les marqué el camino en el chat. El ascensor está roto: llévenle 64 lingotes de hierro.",
+        "Lo que hay allá abajo no perdona. Bajen con armadura y armas encantadas (netherita o Cobre Cargado), escudo, arco o ballesta con muchas flechas.",
+        "Lleven pociones de curación, regeneración, fuerza y resistencia al fuego, manzanas doradas y todos los tótems que tengan. También comida buena, bloques y antorchas.",
+        "Dejen en el Campamento lo que no quieran perder y repartan las pociones entre todos. Mañana bajamos.",
     ]),
     7: ("Domingo 20", "Las Minas Olvidadas", [
         "Hoy es el día. Bajen juntos y no se separen.",
-        "Cada placa abre el camino a la siguiente zona. Con las tres en la Puerta Sellada, el Capataz Hueco despertará en su arena.",
-        "Cuidado con el techo: las vigas están podridas y la grava cae sin aviso.",
+        "Suerte. Los espero de vuelta en el Campamento.",
     ]),
 }
 for _d, (_fecha, _tema, _pars) in DIAS.items():
@@ -1180,7 +1181,7 @@ for _d, (_fecha, _tema, _pars) in DIAS.items():
         f'title @a title {{text:"Día {_d}",color:"gold",bold:true}}',
         f'title @a subtitle {{text:"{_tema}",color:"gray"}}',
         "execute as @a at @s run playsound minecraft:event.raid.horn master @s ~ ~ ~ 0.8 1.2",
-        msg("@a", f"{_fecha}: {_tema}. Su Diario ya se actualizó (si no lo tienen, hablen con el Cartógrafo)."),
+        msg("@a", f"{_fecha}: {_tema}. El Cartógrafo tiene el Diario de hoy: cámbienle gratis el viejo por el nuevo."),
     ]
     if _d == 1:
         _cmd = ["execute unless score #acto topos matches 1.. run function topos:admin/iniciar_campana",
@@ -1196,7 +1197,7 @@ for _d, (_fecha, _tema, _pars) in DIAS.items():
                  msg("@s", "Esta noche (al atardecer) se activa la Luna de Sangre sola. Para forzarla ya: /function lunasangre:forzar", "gray")]
     if _d == 6:
         _cmd += ["function topos:dia/revelar_bocamina"]
-    _cmd += ["execute as @a run function topos:npc/cartografo/dar_libro"]
+    _cmd += ["function topos:npc/cartografo/ofertas"]
     fn(C, f"admin/dia/{_d}", _cmd)
 
 # --- Diario del Cartógrafo (libro que se actualiza cada día) -------------------------
@@ -1234,11 +1235,15 @@ LIBROS = {
     6: ("Día 6 · Preparación", [_pg(("Día 6 · Preparar\\n\\n", "dark_red", True), ("Bocamina:\\n", "dark_aqua", True),
                                    "X ", '{score:{name:"#minas_x",objective:"topos"},color:"gold"}',
                                    "  Z ", '{score:{name:"#minas_z",objective:"topos"},color:"gold"}',
-                                   "\\n\\n• 64 lingotes de hierro al ascensor.\\n• Comida, armadura y antorchas.")]),
-    7: ("Día 7 · Las Minas", [_pg(("Día 7 · Las Minas\\n\\n", "dark_red", True),
-                                 "1. Hierro abre el Pozo\\n2. 16 palancas: capilla\\n3. Placa 1, 2 y 3\\n"
-                                 "4. Puerta Sellada\\n5. ", ("Capataz Hueco", "red"), "\\n\\n",
-                                 ("Cuidado con la grava del techo.", "dark_gray"))]),
+                                   "\\n\\n• 64 lingotes de hierro al ascensor.\\n\\n",
+                                   ("Abajo no perdonan.\\nPreparen bien el equipo.", "dark_gray")),
+                                _pg(("Llevar:\\n\\n", "dark_red", True),
+                                    "• Armadura y armas encantadas\\n• Escudo\\n• Arco y flechas\\n"
+                                    "• Pociones: curación, fuerza, fuego\\n• Manzanas doradas\\n• Tótems\\n"
+                                    "• Comida y bloques")]),
+    7: ("Día 7 · Las Minas", [_pg(("Día 7\\n\\n", "dark_red", True),
+                                 "Hoy bajamos.\\n\\nVayan juntos y no se separen.\\n\\n",
+                                 ("Suerte.", "dark_gray"))]),
     8: ("Acto I completado", [_pg(("¡Lo lograron!\\n\\n", "dark_red", True),
                                  "El Fragmento de Piedra es nuestro.\\n\\n", ("Próximo: el Templo Ahogado.", "dark_gray"))]),
 }
@@ -1247,18 +1252,24 @@ LORE = {
     3: "El Calderero dice que el cobre de estas minas guarda la fuerza de las tormentas. Con los Núcleos puede forjar algo más fuerte que la netherita.",
     4: "Antes de la Grieta, otros exploradores levantaron fortalezas y templos en el valle. Lo que dejaron en sus cofres puede salvarnos.",
     5: "Los viejos del valle cuentan que cuando la Grieta despierta, la luna se tiñe de rojo. Esta noche lo vamos a comprobar.",
-    6: "Encontré la entrada a las Minas Olvidadas. El ascensor está roto y la puerta, sellada con tres placas. Mañana bajamos.",
-    7: "En el fondo de las minas, el Capataz Hueco guarda el primer fragmento de la Llave de Topos. Que nadie baje solo.",
+    6: "Encontré la entrada a las Minas Olvidadas. Nadie que bajó ha vuelto igual. Mañana bajamos.",
+    7: "Algo nos espera en el fondo de las minas. Que nadie baje solo.",
 }
+_LIBRO_SNBT = {}
 for _k, (_tit, _pags) in LIBROS.items():
     _lore = [_pg((LORE[_k], "dark_gray"))] if _k in LORE else []
     _todas = _lore + _pags
+    _LIBRO_SNBT[_k] = ('{id:"minecraft:written_book",count:1,components:{"minecraft:written_book_content":{'
+                       + (f'title:"Diario · Día {_k}"' if 1 <= _k <= 7 else 'title:"Diario del Cartógrafo"')
+                       + ',author:"El Cartógrafo",pages:[' + ",".join(_todas) + ']},'
+                       '"minecraft:custom_data":{topos:"diario"},"minecraft:enchantment_glint_override":true,'
+                       '"minecraft:lore":[{text:"Cámbialo gratis cada día con el Cartógrafo",color:"gray",italic:false}]}}')
     fn(C, f"npc/cartografo/libro/{_k}", [
         "give @s minecraft:written_book[minecraft:written_book_content={"
         + (f'title:"Diario · Día {_k}"' if 1 <= _k <= 7 else 'title:"Diario del Cartógrafo"')
         + ',author:"El Cartógrafo",pages:[' + ",".join(_todas) + "]},"
         'minecraft:custom_data={topos:"diario"},minecraft:enchantment_glint_override=true,'
-        'minecraft:lore=[{text:"Se actualiza cada día",color:"gray",italic:false}]]',
+        'minecraft:lore=[{text:"Cámbialo gratis cada día con el Cartógrafo",color:"gray",italic:false}]]',
     ])
 fn(C, "npc/cartografo/dar_libro", [
     "# Reemplaza el Diario del jugador por el del día actual",
@@ -1266,6 +1277,28 @@ fn(C, "npc/cartografo/dar_libro", [
     "execute if score #capataz_vencido topos matches 1 run return run function topos:npc/cartografo/libro/8",
 ] + [f"execute if score #dia topos matches {_d} run return run function topos:npc/cartografo/libro/{_d}" for _d in range(7, 0, -1)] + [
     "function topos:npc/cartografo/libro/0",
+])
+# Comercio del Cartógrafo: el Diario viejo (cualquier día) se cambia gratis por el del día.
+# Vanilla no permite comercios a costo 0, así que "gratis" = se entrega el Diario anterior.
+# Si alguien lo perdió, también lo da por 1 papel.
+_DIARIO_COSTO = '{id:"minecraft:written_book",count:1,components:{"minecraft:custom_data":{topos:"diario"}}}'
+_CARTO = "@e[type=minecraft:villager,tag=topos_cartografo]"
+def _ofertas_dia(k):
+    return (f"data modify entity @s Offers.Recipes set value ["
+            + trade(_DIARIO_COSTO, _LIBRO_SNBT[k]) + "," + trade('{id:"minecraft:paper",count:1}', _LIBRO_SNBT[k]) + "]")
+fn(C, "npc/cartografo/ofertas", [
+    "# Quita el viejo interaction (tapaba el comercio) y pone el Diario del día en venta",
+    "kill @e[type=minecraft:interaction,tag=topos_cartografo]",
+    f"execute if score #capataz_vencido topos matches 1 as {_CARTO} run return run " + _ofertas_dia(8),
+] + [f"execute if score #dia topos matches {_d} as {_CARTO} run return run " + _ofertas_dia(_d) for _d in range(7, 0, -1)] + [
+    f"execute as {_CARTO} run " + _ofertas_dia(0),
+])
+fn(C, "npc/cartografo/primer_diario", [
+    "# La primera vez que alguien habla con el Cartógrafo recibe su Diario",
+    "scoreboard players set @s topos_diario 1",
+    "function topos:npc/cartografo/dar_libro",
+    'title @s actionbar {text:"✦ El Cartógrafo te dio tu Diario ✦",color:"gold"}',
+    "playsound minecraft:item.book.page_turn master @s ~ ~ ~ 1 1",
 ])
 fn(C, "dia/segundo", [
     "execute at @e[type=minecraft:villager,tag=topos_cartografo] run particle minecraft:enchant ~ ~1.9 ~ 0.4 0.5 0.4 0.6 6",
