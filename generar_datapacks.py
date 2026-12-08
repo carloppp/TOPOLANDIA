@@ -16,7 +16,7 @@ import sys
 import zipfile
 
 FORMATO = 121
-VERSION = "0.10.10"
+VERSION = "0.10.11"
 
 PACKS = {}
 
@@ -363,24 +363,6 @@ for a, desc in ANCLAS.items():
         msg("@s", f"Ancla '{a}' colocada aquí.", "green"),
         "particle minecraft:happy_villager ~ ~1 ~ 0.3 0.5 0.3 0 20",
     ])
-# Semana 2 (v0.10.6): anclas de remolino de la Marea viva. Se pueden poner varias (4 a 6), en la superficie
-# de agua de al menos ~6 de profundidad (mar o pantano). Cada una lleva un número para no repetir la anterior.
-fn(C, "admin/ancla/remolino", [
-    "scoreboard objectives add topos_id dummy",
-    "execute if entity @e[type=minecraft:marker,tag=topos_a_remolino,distance=..8] run return run "
-    + msg("@s", "Ya hay un remolino a menos de 8 bloques. Usa /function topos:admin/ancla/quitar_remolino para quitarlo.", "red"),
-    "execute align xz positioned ~0.5 ~ ~0.5 run summon minecraft:marker ~ ~ ~ {Tags:[\"topos_ancla\",\"topos_a_remolino\",\"topos_mv_nuevo\"]}",
-    "scoreboard players add #mv_n topos 1",
-    "scoreboard players operation @e[type=minecraft:marker,tag=topos_mv_nuevo] topos_id = #mv_n topos",
-    "tag @e[type=minecraft:marker,tag=topos_mv_nuevo] remove topos_mv_nuevo",
-    "execute store result score #n topos if entity @e[type=minecraft:marker,tag=topos_a_remolino]",
-    'tellraw @s [{text:"[TOPOS] ",color:"gold"},{text:"Remolino colocado. Van ",color:"green"},{score:{name:"#n",objective:"topos"},color:"aqua"},{text:" (lo ideal: 4 a 6).",color:"green"}]',
-    "particle minecraft:bubble_column_up ~ ~ ~ 0.5 1 0.5 0.1 40",
-])
-fn(C, "admin/ancla/quitar_remolino", [
-    "kill @e[type=minecraft:marker,tag=topos_a_remolino,distance=..8,sort=nearest,limit=1]",
-    msg("@s", "Remolino más cercano quitado (si había uno a menos de 8 bloques).", "green"),
-])
 fn(C, "admin/ancla/trampa", [
     "# Trampa de grava: puedes poner varias. Se dispara a 1,5 bloques y se rearma en 2 minutos.",
     'summon minecraft:marker ~ ~ ~ {Tags:["topos_ancla","topos_trampa"]}',
@@ -542,7 +524,6 @@ AYUDA = [
     # Semana 2 (las de construir/templo/foco existen con topos_semana2 activo: día 8 en adelante)
     ("Semana 2: día 8..14", "topos:admin/dia/"),
     ("Semana 2: ancla de la Pescadora (muelle)", "topos:admin/ancla/pescadora"),
-    ("Semana 2: ancla de remolino de la Marea viva (4 a 6)", "topos:admin/ancla/remolino"),
     ("Semana 2: construir el Templo Ahogado (en el pantano, en tus pies)", "topos:admin/construir/templo"),
     ("Semana 2: construir un foco en tus pies (raices, lodo, huesos)", "topos:admin/construir/foco_"),
     ("Semana 2: reconstruir los focos ya puestos", "topos:admin/construir/focos"),
@@ -3405,45 +3386,91 @@ fn(S2, "marea_noche/llevar", [
     "kill @s",
 ])
 
-# --- Marea viva (v0.10.6): el farmeo de Perlas. Cada noche desde el día 9 se abre un remolino en una de las
-# anclas; en el fondo hay 3 almejas (1 Perla) y 1 gigante (2 Perlas, dos jugadores a la vez). Doble en la Noche
+# --- Marea viva (v0.10.6; v0.10.11 sin anclas, como pide el spec): el farmeo de Perlas. Cada noche desde el
+# día 9 se abre un remolino en agua honda a 24-64 bloques de un jugador al azar; en el fondo hay 3 almejas (1 Perla) y 1 gigante (2 Perlas, dos jugadores a la vez). Doble en la Noche
 # de Marea. Espejo del grupo: cada Perla que se abre le llega a cada jugador (también a los desconectados al volver).
 tag_fn(S2, "minecraft", "tick", ["topos:marea_viva/tick"])
 js(S2, "data/topos/tags/block/mv_pasable.json", {"values": [f"minecraft:{b}" for b in (
     "water", "air", "seagrass", "tall_seagrass", "kelp", "kelp_plant", "bubble_column", "lily_pad")]})
 S2_LOAD += [
     "scoreboard objectives add topos_perlas dummy",
-    "scoreboard objectives add topos_id dummy",
+    "execute unless score #mv_buscar topos matches 0.. run scoreboard players set #mv_buscar topos 0",
     "execute unless score #perlas_total topos matches 0.. run scoreboard players set #perlas_total topos 0",
     'bossbar add topos:mareaviva {text:"Marea viva"}',
     "bossbar set topos:mareaviva color blue",
 ]
 S2_SEGUNDO += ["function topos:marea_viva/revisar", "function topos:marea_viva/espejo"]
-S2_DIA += ["execute unless score #dia topos matches 9.. if score #mv_activa topos matches 1 run function topos:marea_viva/cerrar"]
+S2_DIA += ["execute unless score #dia topos matches 9.. if score #mv_activa topos matches 1 run function topos:marea_viva/cerrar",
+           "execute unless score #dia topos matches 9.. run scoreboard players set #mv_buscar topos 0"]
 _MV = "@e[type=minecraft:marker,tag=topos_mv_elegido,limit=1]"
 fn(S2, "marea_viva/revisar", [
     "execute unless score #dia topos matches 9.. run return 0",
     "execute if score #mv_activa topos matches 1 run return run function topos:marea_viva/durante",
     "# De día se rearma para la noche siguiente",
     "execute if score #hora ls matches ..12000 run scoreboard players set #mv_noche topos 0",
+    "execute if score #mv_buscar topos matches 1 run return run function topos:marea_viva/buscar/paso",
     "execute if score #mv_noche topos matches 1 run return 0",
-    "execute if score #hora ls matches 12200..12900 run function topos:marea_viva/abrir",
+    "execute if score #hora ls matches 13000..22999 run function topos:marea_viva/abrir",
 ])
 fn(S2, "marea_viva/abrir", [
+    "# Una vez por noche: busca agua honda cerca de un jugador al azar (3 intentos por segundo, 12 por jugador,",
+    "# hasta 3 jugadores). Si no hay, esa noche el mar está quieto.",
     "scoreboard players set #mv_noche topos 1",
-    "execute unless entity @e[type=minecraft:marker,tag=topos_a_remolino] run return run "
-    'tellraw @a[gamemode=creative] [{text:"[TOPOS] ",color:"gold"},{text:"Marea viva sin remolinos: pon 4 a 6 con /function topos:admin/ancla/remolino",color:"red"}]',
-    "tag @e[type=minecraft:marker,tag=topos_a_remolino] remove topos_mv_elegido",
-    "# Al azar, distinto del anterior si hay más de uno",
-    "execute as @e[type=minecraft:marker,tag=topos_a_remolino,sort=random] unless score @s topos_id = #mv_ultima topos run return run tag @s add topos_mv_elegido",
-    f"execute unless entity {_MV} run tag @e[type=minecraft:marker,tag=topos_a_remolino,limit=1] add topos_mv_elegido",
-    f"scoreboard players operation #mv_ultima topos = {_MV} topos_id",
+    "tag @a remove topos_mv_buscado",
+    "scoreboard players set #mv_jug topos 0",
+    "scoreboard players set #mv_buscar topos 1",
+    "function topos:marea_viva/buscar/jugador",
+])
+fn(S2, "marea_viva/buscar/jugador", [
+    "tag @a remove topos_mv_foco",
+    "scoreboard players set #mv_int topos 0",
+    "scoreboard players add #mv_jug topos 1",
+    "execute if score #mv_jug topos matches ..3 in minecraft:overworld as @a[distance=0..,gamemode=!spectator,tag=!topos_mv_buscado,sort=random,limit=1] run tag @s add topos_mv_foco",
+    "tag @a[tag=topos_mv_foco] add topos_mv_buscado",
+    "execute unless entity @a[tag=topos_mv_foco] run scoreboard players set #mv_buscar topos 0",
+    'execute if score #mv_buscar topos matches 0 run tellraw @a {text:"El mar está quieto esta noche.",color:"dark_aqua",italic:true}',
+])
+fn(S2, "marea_viva/buscar/paso", [
+    "execute unless entity @a[tag=topos_mv_foco] run return run function topos:marea_viva/buscar/jugador",
+    "execute if score #mv_buscar topos matches 1 run function topos:marea_viva/buscar/intento",
+    "execute if score #mv_buscar topos matches 1 run function topos:marea_viva/buscar/intento",
+    "execute if score #mv_buscar topos matches 1 run function topos:marea_viva/buscar/intento",
+    "execute if score #mv_buscar topos matches 1 if score #mv_int topos matches 12.. run function topos:marea_viva/buscar/jugador",
+])
+fn(S2, "marea_viva/buscar/intento", [
+    "scoreboard players add #mv_int topos 1",
+    "execute store result storage topos:mv x int 1 run random value -64..64",
+    "execute store result storage topos:mv z int 1 run random value -64..64",
+    "execute store result score #ax topos run data get storage topos:mv x",
+    "execute store result score #az topos run data get storage topos:mv z",
+    "# A 24..64 bloques del jugador (anillo cuadrado)",
+    "execute if score #ax topos matches -23..23 if score #az topos matches -23..23 run return 0",
+    "function topos:marea_viva/buscar/probar with storage topos:mv",
+])
+fn(S2, "marea_viva/buscar/probar", [
+    "$execute at @a[tag=topos_mv_foco,limit=1] positioned ~$(x) ~ ~$(z) run function topos:marea_viva/buscar/en"])
+fn(S2, "marea_viva/buscar/en", [
+    "execute unless loaded ~ ~ ~ run return 0",
+    "execute if entity @e[type=minecraft:marker,tag=topos_camp_origen,distance=..70] run return 0",
+    "execute if entity @e[type=minecraft:marker,tag=topos_minas_origen,distance=..120] run return 0",
+    "# Agua de al menos 7 de hondo: desde el fondo, agua en el primer bloque y 6 más arriba",
+    "execute positioned over ocean_floor if block ~ ~ ~ minecraft:water if block ~ ~6 ~ minecraft:water "
+    "positioned over world_surface run function topos:marea_viva/buscar/hallado",
+])
+fn(S2, "marea_viva/buscar/hallado", [
+    "scoreboard players set #mv_buscar topos 0",
+    "tag @a remove topos_mv_foco",
+    "kill @e[type=minecraft:marker,tag=topos_mv_elegido]",
+    'summon minecraft:marker ~ ~ ~ {Tags:["topos_mv_elegido"]}',
+    f"execute at {_MV} run function topos:marea_viva/abrir_aqui",
+])
+fn(S2, "marea_viva/abrir_aqui", [
     f"execute store result score #mv_x topos run data get entity {_MV} Pos[0]",
     f"execute store result score #mv_z topos run data get entity {_MV} Pos[2]",
     "scoreboard players set #mv_activa topos 1",
     "scoreboard players set #mv_marea topos 0",
     "scoreboard players set #mv_puestas topos 0",
-    f"execute at {_MV} run function topos:marea_viva/poner_todo",
+    "function topos:marea_viva/poner_todo",
     'tellraw @a [{text:"🌊 ¡Marea viva! ",color:"dark_aqua",bold:true},{text:"Se abrió un remolino en X ",color:"aqua"},'
     '{score:{name:"#mv_x",objective:"topos"},color:"gold"},{text:"  Z ",color:"aqua"},{score:{name:"#mv_z",objective:"topos"},color:"gold"},'
     '{text:". En el fondo hay almejas con Perlas.",color:"aqua"}]',
@@ -3587,14 +3614,24 @@ fn(S2, "marea_viva/cerrar", [
     "scoreboard players set #mv_activa topos 0",
     "kill @e[tag=topos_mv_almeja]",
     "execute as @e[tag=topos_mv_mob] at @s unless entity @a[distance=..24] run function topos:marea_noche/llevar",
-    "tag @e[type=minecraft:marker,tag=topos_a_remolino] remove topos_mv_elegido",
+    "kill @e[type=minecraft:marker,tag=topos_mv_elegido]",
+    "scoreboard players set #mv_buscar topos 0",
     "tag @a remove topos_mv_g1",
     "bossbar set topos:mareaviva visible false",
     'tellraw @a {text:"La Marea viva baja. Las almejas que quedaban se fueron con el agua.",color:"dark_aqua",italic:true}',
 ])
 fn(S2, "admin/marea_viva/abrir", [
+    "# Para probar: busca agua honda a 24-64 bloques de ti (12 intentos ya); si no hay, sigue con otro jugador",
     "execute if score #mv_activa topos matches 1 run function topos:marea_viva/cerrar",
-    "function topos:marea_viva/abrir",
+    "scoreboard players set #mv_noche topos 1",
+    "tag @a remove topos_mv_buscado",
+    "tag @a remove topos_mv_foco",
+    "tag @s add topos_mv_foco",
+    "tag @s add topos_mv_buscado",
+    "scoreboard players set #mv_jug topos 1",
+    "scoreboard players set #mv_int topos 0",
+    "scoreboard players set #mv_buscar topos 1",
+    *["execute if score #mv_buscar topos matches 1 run function topos:marea_viva/buscar/paso"] * 4,
 ])
 fn(S2, "admin/marea_viva/cerrar", ["function topos:marea_viva/cerrar"])
 

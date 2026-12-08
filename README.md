@@ -9,7 +9,7 @@ Campaña cooperativa de 3 semanas para **Minecraft Java 26.3** (formato de datap
 | `topos_semana2` | Pescadora, armadura de Marea, Perlas Abisales, Señales de la semana 2, Noche de Marea, los tres focos y el Templo Ahogado | Días 8 a 14 (`admin/dia/8` lo activa) |
 | `topos_semana3` | Fortaleza de Ceniza, Señor de la Grieta, Forjador y armadura de Ceniza | Día 15 (en desarrollo) |
 
-Versión actual: **0.10.10**.
+Versión actual: **0.10.11**.
 
 ## Estructura del repositorio
 
@@ -40,7 +40,7 @@ Eso crea `salida/topos_core.zip`, `salida/topos_semana1.zip` y `salida/topos_sem
 
 1. Subir los tres zips de `dist/` y hacer `/reload`. `admin/diagnostico` debe mostrar core, semana1 y semana2 en la misma versión.
 2. `admin/dia/8` activa la semana 2 (Hard, sin keep_inventory, `topos_semana2` habilitado).
-3. Anclas: `admin/ancla/pescadora` en el muelle del pantano y 4 a 6 `admin/ancla/remolino` sobre agua honda (mar o pantano).
+3. Ancla: `admin/ancla/pescadora` en el muelle del pantano. La Marea viva no lleva anclas: cada noche busca sola agua honda cerca de un jugador.
 4. Pararse en el pantano y correr `admin/construir/templo` (mide el suelo solo; tarda un par de minutos). Al terminar, el Diario ya tiene las coordenadas.
 5. Pararse en cada sitio de foco (cerca del pantano, a ~60-100 bloques del Templo) y correr `admin/construir/foco_raices`, `foco_lodo` y `foco_huesos`, uno a la vez. `admin/construir/focos` los reconstruye en sus anclas.
 6. Los focos se activan solos en su día (10, 11 y 12). Cada uno limpio baja un tercio la marea que tapa el frontón. La reja del Atrio se abre con `admin/dia/14`.

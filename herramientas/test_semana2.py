@@ -149,8 +149,9 @@ def test_marea_viva():
     r = fun("topos_semana2", "marea_viva/revisar")
     assert "unless score #dia topos matches 9.." in r.splitlines()[0]
     a = fun("topos_semana2", "marea_viva/abrir")
-    assert "topos_a_remolino" in a and "#mv_ultima" in a
-    assert "tellraw @a" in a and "Marea viva" in a
+    assert "topos_a_remolino" not in a          # spec: sin anclas
+    h = fun("topos_semana2", "marea_viva/abrir_aqui")
+    assert "tellraw @a" in h and "Marea viva" in h
     c = fun("topos_semana2", "marea_viva/almeja/clic")
     assert "scoreboard players add #perlas_total topos" in c
     g = fun("topos_semana2", "marea_viva/gigante/clic")
@@ -158,7 +159,7 @@ def test_marea_viva():
     e = fun("topos_semana2", "marea_viva/espejo")
     assert "topos_perlas" in e and "#perlas_total" in e
     assert "kill @e[tag=topos_mv_almeja]" in fun("topos_semana2", "marea_viva/cerrar")
-    assert "topos_a_remolino" in fun("topos_core", "admin/ancla/remolino")
+    assert "admin/ancla/remolino" not in "".join(G.PACKS["topos_core"])
 
 
 def test_marea_viva_doble_en_noche_de_marea():
@@ -282,6 +283,19 @@ def test_casino_perlas():
                for p, t in G.PACKS["topos_core"].items() if "casino" in p for l in t.splitlines())
     d = fun("topos_semana2", "semana2/al_cambiar_dia")
     assert "kill @e[tag=topos_rotulo_marea]" in d and "function topos:casino/rotulo_marea" in d
+
+
+def test_marea_viva_busca_agua_honda_cerca_de_un_jugador():
+    j = fun("topos_semana2", "marea_viva/buscar/jugador")
+    assert "in minecraft:overworld" in j and "gamemode=!spectator" in j and "sort=random" in j
+    assert "El mar está quieto esta noche" in j            # sin más jugadores: aviso, sin bucle
+    p = fun("topos_semana2", "marea_viva/buscar/paso")
+    assert "#mv_int topos matches 12.." in p               # tope de intentos por jugador
+    en = fun("topos_semana2", "marea_viva/buscar/en")
+    assert "unless loaded ~ ~ ~" in en and "positioned over ocean_floor" in en
+    assert "if block ~ ~6 ~ minecraft:water" in en
+    assert "topos_camp_origen,distance=..70" in en and "topos_minas_origen,distance=..120" in en
+    assert "marea_viva/buscar/paso" in fun("topos_semana2", "marea_viva/revisar")
 
 
 def main():
