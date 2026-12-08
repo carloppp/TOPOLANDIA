@@ -16,7 +16,7 @@ import sys
 import zipfile
 
 FORMATO = 121
-VERSION = "0.10.12"
+VERSION = "0.10.13"
 
 PACKS = {}
 
@@ -3207,14 +3207,14 @@ fn(S2, "semana2/modificar", [
 _OBRAS_FUERA = ["execute if entity @e[type=minecraft:marker,tag=topos_camp_origen,distance=..70] run return 0",
                 "execute if entity @e[type=minecraft:marker,tag=topos_minas_origen,distance=..120] run return 0"]
 _PANTANO = ["minecraft:swamp", "minecraft:mangrove_swamp"]
-js(S2, "data/topos/predicate/s2/pantano.json", {"condition": "minecraft:location_check",
+js(S2, "data/topos/predicate/s2/pantano.json", {"type": "minecraft:location_check",
                                                 "predicate": {"biomes": _PANTANO}})
-js(S2, "data/topos/predicate/s2/agua_podrida.json", {"condition": "minecraft:location_check", "predicate": {
+js(S2, "data/topos/predicate/s2/agua_podrida.json", {"type": "minecraft:location_check", "predicate": {
     "biomes": _PANTANO + ["minecraft:river", "minecraft:frozen_river"]}})
-js(S2, "data/topos/predicate/s2/bajo_tierra.json", {"condition": "minecraft:location_check", "predicate": {
+js(S2, "data/topos/predicate/s2/bajo_tierra.json", {"type": "minecraft:location_check", "predicate": {
     "position": {"y": {"max": 50}}, "can_see_sky": False}})
 for _p in (10, 25):
-    js(S2, f"data/topos/predicate/s2/azar{_p}.json", {"condition": "minecraft:random_chance", "chance": _p / 100})
+    js(S2, f"data/topos/predicate/s2/azar{_p}.json", {"type": "minecraft:random_chance", "chance": _p / 100})
 S2_LOAD += ["scoreboard players set #s2_agua_t topos 0", "scoreboard players set #s2_niebla_t topos 0"]
 S2_SEGUNDO += ["function topos:senales2/segundo"]
 fn(S2, "senales2/segundo", [

@@ -342,6 +342,15 @@ def test_revision_pocion_del_botin():
     assert pociones and all(e.get("modifier", {}).get("type") == "minecraft:set_potion" for e in pociones)
 
 
+def test_predicados_formato_26():
+    import json
+    for pack, files in G.PACKS.items():
+        for ruta, t in files.items():
+            if "/predicate/" in ruta:
+                d = json.loads(t)
+                assert "type" in d and "condition" not in d, (pack, ruta)
+
+
 def main():
     filtro = sys.argv[1] if len(sys.argv) > 1 else ""
     pruebas = [(n, f) for n, f in sorted(globals().items()) if n.startswith("test_") and filtro in n]
