@@ -85,6 +85,30 @@ def test_perlas():
     assert "Marea viva" in fun("topos_core", "npc/cartografo/libro/9")
 
 
+# --- Task 4 -----------------------------------------------------------------
+def test_set_marea():
+    s = G.SETS["marea"]
+    assert sum(s["armadura"]) == 24 and sum(s["dureza"]) == 18
+    assert s["precio"] == [20, 35, 27, 18]  # 100 Perlas por set (spec: Marea viva)
+    b = fun("topos_core", "armaduras/bonus")
+    for e in ("water_breathing", "dolphins_grace"):
+        assert f"effect give @a[tag=topos_set_marea] minecraft:{e}" in b
+    assert "modifier add topos:set_marea 8 add_value" in b
+
+
+def test_rayo_cualquier_set():
+    t = fun("topos_semana1", "semana1/rayo")
+    assert 'topos_set:"cobre"' in t and 'topos_set:"marea"' in t
+
+
+def test_pescadora_por_dia():
+    assert "npc/pescadora/aparecer" in fun("topos_core", "admin/dia/8")
+    assert "kill @e[tag=topos_pescadora]" in fun("topos_core", "admin/dia/7")
+    assert "function topos:admin/habilitar_marea" in fun("topos_core", "admin/dia/11")
+    assert "deshabilitar_marea" in fun("topos_core", "admin/dia/10")
+    assert "cod" not in fun("topos_core", "npc/pescadora/aparecer_basico")  # sin pescado: rompe el espejo
+
+
 def main():
     filtro = sys.argv[1] if len(sys.argv) > 1 else ""
     pruebas = [(n, f) for n, f in sorted(globals().items()) if n.startswith("test_") and filtro in n]

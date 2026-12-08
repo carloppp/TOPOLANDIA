@@ -16,7 +16,7 @@ import sys
 import zipfile
 
 FORMATO = 121
-VERSION = "0.10.2"
+VERSION = "0.10.3"
 
 PACKS = {}
 
@@ -147,6 +147,17 @@ SETS = {
         "bonus": "Set completo: Prisa I y +2 corazones",
         "extra": "Cada pieza: inmune a los rayos",
         "precio": [3, 6, 5, 3],
+    },
+    # Semana 2 (v0.10.3). Precio en Perlas Abisales: 100 por set (spec: Marea viva, lo que abre uno le llega a todos)
+    "marea": {
+        "nombre": "de Marea", "color": "#3FB8AF",
+        "armadura": [4, 10, 7, 3], "dureza": [4.5, 4.5, 4.5, 4.5],
+        "durabilidad": [520, 760, 710, 615],
+        "trim": '{material:"minecraft:diamond",pattern:"minecraft:tide"}',
+        "repara": "minecraft:prismarine_crystals",
+        "bonus": "Set completo: Respiración, Gracia del delfín y +4 corazones",
+        "extra": "Cada pieza: inmune a los rayos",
+        "precio": [20, 35, 27, 18],
     },
 }
 
@@ -325,6 +336,13 @@ fn(C, "armaduras/bonus", [
     "effect give @a[tag=topos_set_cobre] minecraft:haste 3 0 true",
     "execute as @a[tag=topos_set_cobre] run attribute @s minecraft:max_health modifier add topos:set_cobre 4 add_value",
     "execute as @a[tag=!topos_set_cobre] run attribute @s minecraft:max_health modifier remove topos:set_cobre",
+    "# Marea (v0.10.3): Respiración, Gracia del delfín y +4 corazones con el set completo",
+    "tag @a remove topos_set_marea",
+    set_check("marea"),
+    "effect give @a[tag=topos_set_marea] minecraft:water_breathing 3 0 true",
+    "effect give @a[tag=topos_set_marea] minecraft:dolphins_grace 3 0 true",
+    "execute as @a[tag=topos_set_marea] run attribute @s minecraft:max_health modifier add topos:set_marea 8 add_value",
+    "execute as @a[tag=!topos_set_marea] run attribute @s minecraft:max_health modifier remove topos:set_marea",
 ])
 
 # --- Anclas ----------------------------------------------------------------
@@ -335,6 +353,7 @@ ANCLAS = {
     "deposito": "Puerta que se abre al terminar las oleadas (barreras a 6 bloques).",
     "arena_capataz": "Centro de la arena del Capataz Hueco (radio de 25 bloques).",
     "calderero": "Dónde aparece el Calderero al terminar el Campamento.",
+    "pescadora": "Semana 2: dónde aparece la Pescadora (muelle del pantano) desde el día 8.",
 }
 for a, desc in ANCLAS.items():
     fn(C, f"admin/ancla/{a}", [
@@ -613,6 +632,48 @@ fn(C, "admin/deshabilitar_cobre", [
     "scoreboard players set #cobre_ok topos 0",
     "execute as @e[type=minecraft:villager,tag=topos_calderero] at @s run function topos:npc/calderero/aparecer_basico",
     msg("@s", "Armadura de Cobre Cargado deshabilitada (el Calderero solo cambia núcleos).", "green"),
+])
+
+# --- La Pescadora (semana 2, v0.10.3) ----------------------------------------
+# Días 8 a 10 solo cambia Perlas por Núcleos (sin pescado: rompería el espejo de Perlas del grupo).
+# Desde el día 11 forja la armadura de Marea: Perlas + la misma pieza de Cobre Cargado.
+_TR_PERLA = [trade(cost("perla_abisal", 3), stack_snbt("nucleo"))]
+_TR_MAREA = [
+    trade(cost("perla_abisal", SETS["marea"]["precio"][i]), stack_snbt(f"marea_{p[0]}"), cost(f"cobre_{p[0]}", 1))
+    for i, p in enumerate(PIEZAS)
+]
+
+
+def _pescadora(trades):
+    return [
+        "kill @e[tag=topos_pescadora,distance=..3]",
+        f'summon minecraft:villager ~ ~ ~ {{{NPC_BASE},CustomName:{txt("La Pescadora", "#3FB8AF", bold=True)},'
+        'Tags:["topos_npc","topos_pescadora"],'
+        'VillagerData:{type:"minecraft:swamp",profession:"minecraft:fisherman",level:5},'
+        "Offers:{Recipes:[" + ",".join(trades) + "]}}",
+        "team join topos_npc @e[tag=topos_pescadora,distance=..1]",
+        "particle minecraft:dripping_water ~ ~1.5 ~ 0.5 0.6 0.5 0 30",
+    ]
+
+
+fn(C, "npc/pescadora/aparecer", [
+    "execute if score #marea_ok topos matches 1 run return run function topos:npc/pescadora/aparecer_completo",
+    "function topos:npc/pescadora/aparecer_basico",
+])
+fn(C, "npc/pescadora/aparecer_basico", _pescadora(_TR_PERLA))
+fn(C, "npc/pescadora/aparecer_completo", _pescadora(_TR_PERLA + _TR_MAREA))
+fn(C, "admin/habilitar_marea", [
+    "# Día 11: la Pescadora forja la armadura de Marea",
+    "scoreboard players set #marea_ok topos 1",
+    "execute as @e[type=minecraft:villager,tag=topos_pescadora] at @s run function topos:npc/pescadora/aparecer_completo",
+    'title @a title {text:"Marea",color:"#3FB8AF"}',
+    'title @a subtitle {text:"La Pescadora ya forja la armadura de Marea",color:"gray"}',
+    "execute as @a at @s run playsound minecraft:item.trident.return master @s ~ ~ ~ 1 0.8",
+])
+fn(C, "admin/deshabilitar_marea", [
+    "scoreboard players set #marea_ok topos 0",
+    "execute as @e[type=minecraft:villager,tag=topos_pescadora] at @s run function topos:npc/pescadora/aparecer_basico",
+    msg("@s", "Armadura de Marea deshabilitada (la Pescadora solo cambia Perlas por Núcleos).", "green"),
 ])
 
 # --- Campamento del spawn (se construye por código, ver campamento.py) -----------------
@@ -1322,6 +1383,20 @@ for _d, (_fecha, _tema, _pars) in DIAS.items():
         _cmd += ["execute unless score #cobre_ok topos matches 1 run function topos:admin/habilitar_cobre"]
     else:
         _cmd += ["execute if score #cobre_ok topos matches 1 run function topos:admin/deshabilitar_cobre"]
+    _PESC = "execute at @e[type=minecraft:marker,tag=topos_a_pescadora,limit=1]"
+    if _d >= 8:
+        _cmd += ["execute unless entity @e[type=minecraft:marker,tag=topos_a_pescadora] run "
+                 + msg("@s", "Falta el ancla de la Pescadora: párate en el muelle y usa /function topos:admin/ancla/pescadora", "red"),
+                 f"{_PESC} run function topos:npc/pescadora/aparecer",
+                 f"{_PESC} as @e[type=minecraft:villager,tag=topos_pescadora,distance=..1] run tp @s ~ ~ ~ 0 0"]
+    else:
+        _cmd += ["kill @e[tag=topos_pescadora]"]
+    if _d == 11:
+        _cmd += ["function topos:admin/habilitar_marea"]
+    elif _d > 11:
+        _cmd += ["execute unless score #marea_ok topos matches 1 run function topos:admin/habilitar_marea"]
+    else:
+        _cmd += ["execute if score #marea_ok topos matches 1 run function topos:admin/deshabilitar_marea"]
     if _d == 5:
         _cmd += ["scoreboard players set #luna_dia5 topos 0",
                  msg("@s", "Esta noche (al atardecer) se activa la Luna de Sangre sola. Para forzarla ya: /function lunasangre:forzar", "gray")]
@@ -1345,6 +1420,8 @@ fn(C, "admin/dia/0", [
     "kill @e[tag=topos_cartografo]",
     "kill @e[tag=topos_buzon]",
     "kill @e[tag=topos_calderero]",
+    "kill @e[tag=topos_pescadora]",
+    "execute if score #marea_ok topos matches 1 run function topos:admin/deshabilitar_marea",
     "function topos:casino/cerrar",
     "execute if score #cobre_ok topos matches 1 run function topos:admin/deshabilitar_cobre",
     "execute if score #luna_senal topos matches 1 run gamerule minecraft:natural_health_regeneration true",
@@ -1697,6 +1774,8 @@ fn(S, "semana1/rayo", [
     "tag @s add topos_rayo",
     "# Cobre Cargado: cualquier pieza protege del rayo (resistencia total 1 s y sin fuego)",
     'execute as @a[distance=..6] if items entity @s armor.* *[minecraft:custom_data~{topos_set:"cobre"}] run function topos:semana1/rayo_proteger',
+    "# Marea (v0.10.3): también protege, para que cambiar de Cobre a Marea nunca castigue",
+    'execute as @a[distance=..6] if items entity @s armor.* *[minecraft:custom_data~{topos_set:"marea"}] run function topos:semana1/rayo_proteger',
 ])
 
 # --- Mineros Perdidos (sueltan Engranajes) ---
@@ -2436,6 +2515,7 @@ js(S, "data/topos/tags/item/conductor.json", {"values": [
 fn(S, "senales/tormenta", [
     "# A la intemperie y con metal encima: 1 de cada 45 segundos cae un rayo. El Cobre Cargado lo evita.",
     'execute if items entity @s armor.* *[minecraft:custom_data~{topos_set:"cobre"}] run return 0',
+    'execute if items entity @s armor.* *[minecraft:custom_data~{topos_set:"marea"}] run return 0',
     "execute unless items entity @s armor.* #topos:conductor unless items entity @s weapon.* #topos:conductor run return 0",
     "execute positioned over motion_blocking unless entity @s[distance=..1.5] run return 0",
     "execute store result score #r topos run random value 1..45",
