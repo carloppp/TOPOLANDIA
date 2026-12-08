@@ -16,7 +16,7 @@ import sys
 import zipfile
 
 FORMATO = 121
-VERSION = "0.9.10"
+VERSION = "0.9.11"
 
 PACKS = {}
 
@@ -2214,7 +2214,7 @@ fn(S, "senales/tormenta", [
 ])
 js(S, "data/topos/advancement/senales/herrumbre.json", {
     "criteria": {"golpe": {"trigger": "minecraft:entity_hurt_player",
-                           "conditions": {"damage": {"source_entity": {"type": "minecraft:zombie"}}}}},
+                           "conditions": {"damage": {"source_entity": {"entity_type": "minecraft:zombie"}}}}},
     "rewards": {"function": "topos:senales/herrumbre"},
 })
 fn(S, "senales/herrumbre", [
