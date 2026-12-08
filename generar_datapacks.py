@@ -16,7 +16,7 @@ import sys
 import zipfile
 
 FORMATO = 121
-VERSION = "0.9.5"
+VERSION = "0.9.6"
 
 PACKS = {}
 
@@ -1153,7 +1153,6 @@ DIAS = {
     ]),
     4: ("Jueves 17", "Exploración", [
         "El valle está lleno de ruinas, aldeas y fortalezas. Algunas guardan Núcleos escondidos en sus cofres.",
-        "Reto para los valientes: la Reina Araña de la Guarida Tóxica y el Jefe de la Ciudadela Solitaria. No es obligatorio, pero el botín vale la pena.",
         "Vuelvan antes de que anochezca: mañana el cielo se pondrá rojo.",
     ]),
     5: ("Viernes 18", "Luna de Sangre", [
@@ -1227,9 +1226,8 @@ LIBROS = {
                                      ".\\n\\nPrecio: Núcleos\\n+ la pieza de netherita.\\n\\n",
                                      ("Set completo: Prisa\\ny +2 corazones.", "dark_gray"))]),
     4: ("Día 4 · Exploración", [_pg(("Día 4 · Explorar\\n\\n", "dark_red", True),
-                                   "• Los cofres de estructuras pueden traer ", ("Núcleos", "gold"), ".\\n\\n",
-                                   ("Retos opcionales:\\n", "dark_aqua", True),
-                                   "• Reina Araña\\n  (Guarida Tóxica)\\n• Jefe de la Ciudadela")]),
+                                   "• Ruinas, aldeas y fortalezas por todo el valle.\\n• Sus cofres pueden traer ", ("Núcleos", "gold"), ".\\n\\n",
+                                   ("Vuelvan antes de la noche: mañana el cielo se pone rojo.", "dark_gray"))]),
     5: ("Día 5 · Luna de Sangre", [_pg(("Día 5 · Luna\\n\\n", "dark_red", True),
                                       "Esta noche sale la\\n", ("Luna de Sangre", "red"), ".\\n\\n• No se puede dormir.\\n"
                                       "• A medianoche: Señor de la Sangre.\\n• Sobrevive hasta el amanecer.")]),
