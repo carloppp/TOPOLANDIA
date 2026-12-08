@@ -16,7 +16,7 @@ import sys
 import zipfile
 
 FORMATO = 121
-VERSION = "0.9.9"
+VERSION = "0.9.10"
 
 PACKS = {}
 
@@ -1193,19 +1193,34 @@ for _d, (_fecha, _tema, _pars) in DIAS.items():
     ]
     if _d in SENALES:
         _cmd += ['tellraw @a [{text:"✦ Señal de las Minas: ",color:"dark_red",bold:true},{text:"' + SENALES[_d] + '",color:"red",bold:false}]']
-    if _d == 1:
-        _cmd = ["execute unless score #acto topos matches 1.. run function topos:admin/iniciar_campana",
-                "scoreboard players set #campamento topos 1"] + _cmd
+    # Acumulativo (v0.9.10): cada día deja el mundo como si se hubieran jugado todos los anteriores,
+    # y al volver atrás quita lo de los días posteriores. Así da igual el orden.
+    _cmd = ["execute unless score #acto topos matches 1.. run function topos:admin/iniciar_campana",
+            "scoreboard players set #campamento topos 1"] + _cmd
+    _CALD = "execute at @e[type=minecraft:marker,tag=topos_a_calderero,limit=1]"
+    if _d >= 2:
+        _cmd += [f"{_CALD} run function topos:npc/calderero/aparecer",
+                 f"{_CALD} as @e[type=minecraft:villager,tag=topos_calderero,distance=..1] run tp @s ~ ~ ~ 0 0"]
+    else:
+        _cmd += ["kill @e[tag=topos_calderero]"]
     if _d == 2:
-        _cmd += ["execute at @e[type=minecraft:marker,tag=topos_a_calderero,limit=1] run function topos:npc/calderero/aparecer",
-                 "execute at @e[type=minecraft:marker,tag=topos_a_calderero,limit=1] as @e[type=minecraft:villager,tag=topos_calderero,distance=..1] run tp @s ~ ~ ~ 0 0",
-                 msg("@a", "El Calderero llegó al Campamento. Cambia Engranajes y cobre oxidado por Núcleos.", "gold")]
+        _cmd += [msg("@a", "El Calderero llegó al Campamento. Cambia Engranajes y cobre oxidado por Núcleos.", "gold")]
     if _d == 3:
         _cmd += ["function topos:admin/habilitar_cobre"]
+    elif _d > 3:
+        _cmd += ["execute unless score #cobre_ok topos matches 1 run function topos:admin/habilitar_cobre"]
+    else:
+        _cmd += ["execute if score #cobre_ok topos matches 1 run function topos:admin/deshabilitar_cobre"]
     if _d == 5:
         _cmd += ["scoreboard players set #luna_dia5 topos 0",
                  msg("@s", "Esta noche (al atardecer) se activa la Luna de Sangre sola. Para forzarla ya: /function lunasangre:forzar", "gray")]
-    if _d == 6:
+    if _d < 5:
+        _cmd += ["# Si se vuelve atrás en plena Luna: la regeneración y el Marcado vuelven a la normalidad",
+                 "execute if score #luna_senal topos matches 1 run gamerule minecraft:natural_health_regeneration true",
+                 "execute if score #luna_senal topos matches 1 run effect clear @a[tag=topos_marcado] minecraft:glowing",
+                 "tag @a remove topos_marcado",
+                 "scoreboard players set #luna_senal topos 0"]
+    if _d >= 6:
         _cmd += ["function topos:dia/revelar_bocamina"]
     _cmd += ["function topos:npc/cartografo/ofertas"]
     fn(C, f"admin/dia/{_d}", _cmd)
